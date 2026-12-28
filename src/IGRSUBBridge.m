@@ -1,742 +1,751 @@
 #import "IGRSUBBridge.h"
-#import "IGRSUBCoordinator.h"
 #import "IGRSUBConfig.h"
+#import "IGRSUBCoordinator.h"
+#import "IGRSUBLogger.h"
 #import <UIKit/UIKit.h>
-#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
-#import <objc/message.h>
 
-NS_ASSUME_NONNULL_BEGIN
+static const CGFloat kIGRSUBBottomInset = 168.0;
+static const NSTimeInterval kIGRSUBPostMenuPresentationDelay = 0.6;
 
-static const NSInteger kIGRSUBSettingsBarButtonTag = 0x4A4F5355;
-static const void *kIGRSUBGestureInstalledKey = &kIGRSUBGestureInstalledKey;
-static const void *kIGRSUBSettingsHelperKey = &kIGRSUBSettingsHelperKey;
+static NSString * const kIGRSUBRowTitle = @"ترجمة الريلز الأردنية";
+static NSString * const kIGRSUBRowSubtitleEnabled = @"مفعّل • اضغط للفتح";
+static NSString * const kIGRSUBRowSubtitleDisabled = @"متوقف • اضغط للفتح";
+static NSString * const kIGRSUBRowCellIdentifier = @"IGRSUBJordanianSubtitlesCell";
+static NSString * const kIGRSUBMenuRowAccessibilityIdentifier = @"com.igreelsjordansub.menu.row";
 
-static __weak UICollectionViewCell * _Nullable gActiveReelsCell = nil;
-static NSString * _Nullable gActiveMediaID = nil;
-static BOOL gEvaluationScheduled = NO;
+static char kIGRSUBMarkerAssociationKey;
 
-#pragma mark - Safe Runtime Helpers
+static BOOL gIGRSUBHooksInstalled = NO;
+static BOOL gIGRSUBSettingsHooksInstalled = NO;
+static __weak UIView *gIGRSUBActiveCell = nil;
+static NSString *gIGRSUBActiveMediaID = nil;
 
-static id _Nullable IGRSUBCallObj(id _Nullable obj, NSString *selName) {
-    if (!obj || selName.length == 0) {
-        return nil;
-    }
-    SEL sel = NSSelectorFromString(selName);
-    if (!sel || ![obj respondsToSelector:sel]) {
-        return nil;
-    }
-    Method m = class_getInstanceMethod(object_getClass(obj), sel);
-    if (!m) {
-        return nil;
-    }
-    const char *enc = method_getTypeEncoding(m);
-    if (!enc || enc[0] != '@') {
-        return nil;
-    }
-    @try {
-        return ((id (*)(id, SEL))objc_msgSend)(obj, sel);
-    } @catch (NSException * __unused ex) {
-        return nil;
-    }
+#pragma mark - Saved original IMPs
+
+static IMP gOrigVideoCellPlayWithReason = NULL;
+static IMP gOrigVideoCellDidStartPlaying = NULL;
+static IMP gOrigVideoCellDidLoadVideo = NULL;
+static IMP gOrigVideoCellLayoutSubviews = NULL;
+static IMP gOrigVideoCellPrepareForReuse = NULL;
+
+static IMP gOrigCarouselDidStartPlaying = NULL;
+static IMP gOrigCarouselLayoutSubviews = NULL;
+static IMP gOrigCarouselPrepareForReuse = NULL;
+
+static IMP gOrigActionSheetInitActions = NULL;
+static IMP gOrigActionSheetInitActionsTag = NULL;
+static IMP gOrigActionSheetInitActionsMetaTag = NULL;
+static IMP gOrigActionSheetInitHeaderActionsMetaTag = NULL;
+static IMP gOrigActionSheetInitFull = NULL;
+
+static IMP gOrigDSMenuInitItems = NULL;
+static IMP gOrigDSMenuInitItemsEdr = NULL;
+static IMP gOrigDSMenuInitItemsEdrHeader = NULL;
+static IMP gOrigDSMenuInitItemsEdrHeaderScroll = NULL;
+static IMP gOrigDSMenuInitItemsNoWindow = NULL;
+
+static IMP gOrigSettingsNumberOfSections = NULL;
+static IMP gOrigSettingsNumberOfRows = NULL;
+static IMP gOrigSettingsCellForRow = NULL;
+static IMP gOrigSettingsDidSelectRow = NULL;
+static IMP gOrigSettingsViewForHeader = NULL;
+static IMP gOrigSettingsViewForFooter = NULL;
+static IMP gOrigSettingsTitleForFooter = NULL;
+static IMP gOrigSettingsWillDisplayCell = NULL;
+
+#pragma mark - Runtime helpers
+
+static BOOL IGRSUBSwizzleInstance(Class cls, SEL selector, IMP replacement, IMP *outOriginal) {
+    if (!cls || !selector || !replacement) return NO;
+    Method method = class_getInstanceMethod(cls, selector);
+    if (!method) return NO;
+    IMP original = method_setImplementation(method, replacement);
+    if (!original) return NO;
+    if (outOriginal) *outOriginal = original;
+    return YES;
 }
 
-static NSTimeInterval IGRSUBReadTimeFromPlayer(id _Nullable player) {
-    if (!player) {
-        return -1.0;
-    }
-    if ([player isKindOfClass:[AVPlayer class]]) {
-        CMTime t = [(AVPlayer *)player currentTime];
-        if (CMTIME_IS_VALID(t) && !CMTIME_IS_INDEFINITE(t)) {
-            double sec = CMTimeGetSeconds(t);
-            if (isfinite(sec) && sec >= 0.0) {
-                return sec;
-            }
-        }
-        return -1.0;
-    }
-    NSArray<NSString *> *timeSelectors = @[@"currentTime", @"playbackTime"];
-    for (NSString *selName in timeSelectors) {
-        SEL sel = NSSelectorFromString(selName);
-        if (!sel || ![player respondsToSelector:sel]) {
-            continue;
-        }
-        Method m = class_getInstanceMethod(object_getClass(player), sel);
-        if (!m) {
-            continue;
-        }
-        const char *enc = method_getTypeEncoding(m);
-        if (!enc) {
-            continue;
-        }
-        @try {
-            if (enc[0] == 'd') {
-                double val = ((double (*)(id, SEL))objc_msgSend)(player, sel);
-                if (isfinite(val) && val >= 0.0) {
-                    return val;
-                }
-            } else if (enc[0] == 'f') {
-                float val = ((float (*)(id, SEL))objc_msgSend)(player, sel);
-                if (isfinite(val) && val >= 0.0f) {
-                    return (NSTimeInterval)val;
-                }
-            } else if (enc[0] == '{') {
-                CMTime t = ((CMTime (*)(id, SEL))objc_msgSend)(player, sel);
-                if (CMTIME_IS_VALID(t) && !CMTIME_IS_INDEFINITE(t)) {
-                    double sec = CMTimeGetSeconds(t);
-                    if (isfinite(sec) && sec >= 0.0) {
-                        return sec;
-                    }
-                }
-            }
-        } @catch (NSException * __unused ex) {
-            continue;
-        }
-    }
-    return -1.0;
+static id IGRSUBCallObject(id target, SEL selector) {
+    if (!target || !selector || ![target respondsToSelector:selector]) return nil;
+    IMP imp = [target methodForSelector:selector];
+    if (!imp) return nil;
+    id (*fn)(id, SEL) = (id (*)(id, SEL))(void *)imp;
+    return fn(target, selector);
 }
 
-static BOOL IGRSUBIsSwiftClass(Class _Nullable cls) {
-    if (!cls) {
-        return YES;
-    }
-    NSString *name = NSStringFromClass(cls);
-    return ([name hasPrefix:@"_Tt"] || [name containsString:@"."]);
+static double IGRSUBCallDouble(id target, SEL selector) {
+    if (!target || !selector || ![target respondsToSelector:selector]) return 0.0;
+    IMP imp = [target methodForSelector:selector];
+    if (!imp) return 0.0;
+    double (*fn)(id, SEL) = (double (*)(id, SEL))(void *)imp;
+    return fn(target, selector);
 }
 
-static BOOL IGRSUBIvarIsSafeStrongCandidate(Class cls, const char * _Nullable name, const char * _Nullable enc) {
-    if (!name || !enc || enc[0] != '@' || enc[1] != '"' || enc[2] == '<') {
-        return NO;
-    }
-    if (strstr(name, "delegate") != NULL || strstr(name, "Delegate") != NULL ||
-        strstr(name, "weak") != NULL || strstr(name, "Weak") != NULL ||
-        strstr(name, "Controller") != NULL || strstr(name, "controller") != NULL ||
-        strstr(name, "owner") != NULL || strstr(name, "parent") != NULL) {
-        return NO;
-    }
-    const char *propName = (name[0] == '_') ? (name + 1) : name;
-    objc_property_t prop = class_getProperty(cls, propName);
-    if (prop) {
-        const char *attrs = property_getAttributes(prop);
-        if (attrs && (strstr(attrs, ",W,") != NULL || (strlen(attrs) >= 2 && strcmp(attrs + strlen(attrs) - 2, ",W") == 0))) {
-            return NO;
-        }
-    }
-    return (strstr(enc, "IGMedia") != NULL ||
-            strstr(enc, "IGVideo") != NULL ||
-            strstr(enc, "IGFNFVideoPlayer") != NULL ||
-            strstr(enc, "AVPlayer") != NULL ||
-            strstr(enc, "NSString") != NULL ||
-            strstr(enc, "NSData") != NULL ||
-            strstr(enc, "NSURL") != NULL);
+static id IGRSUBReadObjectIvar(id target, const char *ivarName) {
+    if (!target || !ivarName) return nil;
+    Ivar ivar = class_getInstanceVariable([target class], ivarName);
+    if (!ivar) return nil;
+    const char *type = ivar_getTypeEncoding(ivar);
+    if (!type || type[0] != '@') return nil;
+    return object_getIvar(target, ivar);
 }
 
-static NSString * _Nullable IGRSUBExtractStringOrData(id _Nullable val) {
-    if ([val isKindOfClass:[NSString class]]) {
-        NSString *s = (NSString *)val;
-        return s.length > 0 ? s : nil;
+static NSString *IGRSUBNormalizeIdentifier(id value) {
+    if ([value isKindOfClass:[NSString class]]) {
+        NSString *string = (NSString *)value;
+        return string.length > 0 ? string : nil;
     }
-    if ([val isKindOfClass:[NSData class]]) {
-        NSString *s = [[NSString alloc] initWithData:(NSData *)val encoding:NSUTF8StringEncoding];
-        return s.length > 0 ? s : nil;
+    if ([value isKindOfClass:[NSNumber class]]) {
+        return [(NSNumber *)value stringValue];
     }
     return nil;
 }
 
-static NSURL * _Nullable IGRSUBExtractURL(id _Nullable val) {
-    if ([val isKindOfClass:[NSURL class]]) {
-        NSURL *u = (NSURL *)val;
-        return u.absoluteString.length > 0 ? u : nil;
+static UIView *IGRSUBContentViewForCell(id cell) {
+    if ([cell isKindOfClass:[UITableViewCell class]]) {
+        UIView *content = [(UITableViewCell *)cell contentView];
+        return content ?: (UIView *)cell;
     }
-    if ([val isKindOfClass:[NSString class]]) {
-        NSString *s = (NSString *)val;
-        if ([s hasPrefix:@"http://"] || [s hasPrefix:@"https://"]) {
-            return [NSURL URLWithString:s];
-        }
+    if ([cell isKindOfClass:[UICollectionViewCell class]]) {
+        UIView *content = [(UICollectionViewCell *)cell contentView];
+        return content ?: (UIView *)cell;
     }
-    return nil;
-}
-
-static AVPlayer * _Nullable IGRSUBFindAVPlayerInView(UIView * _Nullable root, NSInteger depth) {
-    if (!root || depth > 7) {
-        return nil;
-    }
-    if ([root.layer isKindOfClass:[AVPlayerLayer class]]) {
-        AVPlayer *p = ((AVPlayerLayer *)root.layer).player;
-        if (p) {
-            return p;
-        }
-    }
-    for (CALayer *sublayer in root.layer.sublayers) {
-        if ([sublayer isKindOfClass:[AVPlayerLayer class]]) {
-            AVPlayer *p = ((AVPlayerLayer *)sublayer).player;
-            if (p) {
-                return p;
-            }
-        }
-    }
-    for (UIView *sub in root.subviews) {
-        AVPlayer *found = IGRSUBFindAVPlayerInView(sub, depth + 1);
-        if (found) {
-            return found;
-        }
+    if ([cell isKindOfClass:[UIView class]]) {
+        return (UIView *)cell;
     }
     return nil;
 }
 
-static UIViewController * _Nullable IGRSUBOwningViewController(UIResponder * _Nullable responder) {
-    UIResponder *cur = responder;
-    NSInteger guard = 0;
-    while (cur && guard < 32) {
-        if ([cur isKindOfClass:[UIViewController class]]) {
-            return (UIViewController *)cur;
-        }
-        cur = cur.nextResponder;
-        guard++;
-    }
-    return nil;
-}
+#pragma mark - Top view controller & settings presentation
 
-static void IGRSUBInspectObjectGraph(id _Nullable obj,
-                                     NSInteger depth,
-                                     NSMutableSet<NSValue *> *visited,
-                                     NSString * _Nullable __strong *outMediaID,
-                                     NSString * _Nullable __strong *outDashXML,
-                                     NSURL * _Nullable __strong *outFallbackURL,
-                                     id _Nullable __strong *outPlayer) {
-    if (!obj || depth > 3) {
-        return;
-    }
-    NSValue *ptrKey = [NSValue valueWithPointer:(__bridge const void *)obj];
-    if ([visited containsObject:ptrKey]) {
-        return;
-    }
-    [visited addObject:ptrKey];
-
-    Class cls = object_getClass(obj);
-    NSString *clsName = NSStringFromClass(cls);
-
-    if (!*outPlayer && ([clsName isEqualToString:@"IGFNFVideoPlayer"] || [obj isKindOfClass:[AVPlayer class]])) {
-        *outPlayer = obj;
-    }
-
-    if (!*outMediaID) {
-        for (NSString *sel in @[@"pk", @"mediaPk", @"mediaPK", @"mediaId"]) {
-            NSString *val = IGRSUBExtractStringOrData(IGRSUBCallObj(obj, sel));
-            if (val.length > 3) {
-                *outMediaID = val;
+static UIViewController *IGRSUBTopViewController(void) {
+    UIViewController *candidate = nil;
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        for (UIWindow *window in windowScene.windows) {
+            if (!window.isKeyWindow) continue;
+            if (window.rootViewController) {
+                candidate = window.rootViewController;
                 break;
             }
         }
+        if (candidate) break;
     }
-
-    if (!*outDashXML) {
-        for (NSString *sel in @[@"videoDashManifest", @"dashManifest", @"dashManifestData"]) {
-            NSString *xml = IGRSUBExtractStringOrData(IGRSUBCallObj(obj, sel));
-            if (xml.length > 40 && [xml containsString:@"<MPD"]) {
-                *outDashXML = xml;
-                break;
-            }
-        }
-    }
-
-    if (!*outFallbackURL) {
-        for (NSString *sel in @[@"audioURL", @"videoURL", @"progressiveDownloadURL", @"url"]) {
-            NSURL *u = IGRSUBExtractURL(IGRSUBCallObj(obj, sel));
-            if (u) {
-                *outFallbackURL = u;
-                break;
-            }
-        }
-        if (!*outFallbackURL) {
-            id allURLs = IGRSUBCallObj(obj, @"allVideoURLs");
-            if ([allURLs isKindOfClass:[NSSet class]]) {
-                for (id item in (NSSet *)allURLs) {
-                    NSURL *u = IGRSUBExtractURL(item);
-                    if (u) {
-                        *outFallbackURL = u;
-                        break;
-                    }
-                }
-            } else if ([allURLs isKindOfClass:[NSArray class]]) {
-                for (id item in (NSArray *)allURLs) {
-                    NSURL *u = IGRSUBExtractURL(item);
-                    if (u) {
-                        *outFallbackURL = u;
-                        break;
-                    }
+    if (!candidate) {
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            UIWindowScene *windowScene = (UIWindowScene *)scene;
+            for (UIWindow *window in windowScene.windows) {
+                if (window.rootViewController) {
+                    candidate = window.rootViewController;
+                    break;
                 }
             }
+            if (candidate) break;
         }
     }
-
-    if (*outMediaID && (*outDashXML || *outFallbackURL) && *outPlayer) {
-        return;
+    while (candidate.presentedViewController && !candidate.presentedViewController.isBeingDismissed) {
+        candidate = candidate.presentedViewController;
     }
-
-    NSArray<NSString *> *childSelectors = @[
-        @"video", @"media", @"feedItem", @"item", @"videoPlayer",
-        @"player", @"videoView", @"overlayView", @"viewModel", @"currentMedia"
-    ];
-    for (NSString *sel in childSelectors) {
-        id child = IGRSUBCallObj(obj, sel);
-        if (child && child != obj) {
-            IGRSUBInspectObjectGraph(child, depth + 1, visited, outMediaID, outDashXML, outFallbackURL, outPlayer);
-            if (*outMediaID && (*outDashXML || *outFallbackURL) && *outPlayer) {
-                return;
-            }
-        }
-    }
-
-    if (!IGRSUBIsSwiftClass(cls)) {
-        Class walk = cls;
-        NSInteger superDepth = 0;
-        while (walk && walk != [NSObject class] && walk != [UIView class] && walk != [UIResponder class] && superDepth < 4) {
-            if (IGRSUBIsSwiftClass(walk)) {
-                break;
-            }
-            unsigned int ivarCount = 0;
-            Ivar *ivars = class_copyIvarList(walk, &ivarCount);
-            if (ivars) {
-                for (unsigned int i = 0; i < ivarCount; i++) {
-                    const char *name = ivar_getName(ivars[i]);
-                    const char *enc = ivar_getTypeEncoding(ivars[i]);
-                    if (!IGRSUBIvarIsSafeStrongCandidate(walk, name, enc)) {
-                        continue;
-                    }
-                    @try {
-                        id ivarVal = object_getIvar(obj, ivars[i]);
-                        if (!ivarVal) {
-                            continue;
-                        }
-                        if (!*outDashXML && (strstr(name, "dash") != NULL || strstr(name, "Dash") != NULL)) {
-                            NSString *xml = IGRSUBExtractStringOrData(ivarVal);
-                            if (xml.length > 40 && [xml containsString:@"<MPD"]) {
-                                *outDashXML = xml;
-                            }
-                        } else if (!*outMediaID && (strcmp(name, "_pk") == 0 || strstr(name, "mediaPK") != NULL || strstr(name, "mediaPk") != NULL)) {
-                            NSString *pk = IGRSUBExtractStringOrData(ivarVal);
-                            if (pk.length > 3) {
-                                *outMediaID = pk;
-                            }
-                        } else if (depth < 2 && ![ivarVal isKindOfClass:[NSString class]] && ![ivarVal isKindOfClass:[NSData class]] && ![ivarVal isKindOfClass:[NSURL class]]) {
-                            IGRSUBInspectObjectGraph(ivarVal, depth + 1, visited, outMediaID, outDashXML, outFallbackURL, outPlayer);
-                        }
-                    } @catch (NSException * __unused ex) {
-                        continue;
-                    }
-                    if (*outMediaID && (*outDashXML || *outFallbackURL) && *outPlayer) {
-                        break;
-                    }
-                }
-                free(ivars);
-            }
-            walk = class_getSuperclass(walk);
-            superDepth++;
-        }
-    }
+    return candidate;
 }
 
-#pragma mark - Native Gesture & Settings Entry Helper (Zero Floating Buttons)
-
-@interface IGRSUBSettingsTriggerHelper : NSObject
-@property (nonatomic, weak, nullable) UIViewController *hostViewController;
-- (void)handleOpenSettings:(id _Nullable)sender;
-- (void)handleTwoFingerDoubleTap:(UITapGestureRecognizer *)gesture;
-@end
-
-@implementation IGRSUBSettingsTriggerHelper
-
-- (void)handleOpenSettings:(id _Nullable)sender {
-    (void)sender;
-    UIViewController *vc = self.hostViewController;
-    if (vc) {
-        [[IGRSUBCoordinator sharedCoordinator] presentSettingsFromViewController:vc];
-    }
-}
-
-- (void)handleTwoFingerDoubleTap:(UITapGestureRecognizer *)gesture {
-    if (gesture.state != UIGestureRecognizerStateEnded) {
-        return;
-    }
-    UIViewController *vc = IGRSUBOwningViewController(gesture.view);
-    if (vc) {
-        [[IGRSUBCoordinator sharedCoordinator] presentSettingsFromViewController:vc];
-    }
-}
-
-@end
-
-static void IGRSUBInstallTwoFingerGestureIfNeeded(UICollectionViewCell *cell) {
-    if (!cell || objc_getAssociatedObject(cell, kIGRSUBGestureInstalledKey)) {
-        return;
-    }
-    IGRSUBSettingsTriggerHelper *helper = [[IGRSUBSettingsTriggerHelper alloc] init];
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:helper action:@selector(handleTwoFingerDoubleTap:)];
-    tap.numberOfTouchesRequired = 2;
-    tap.numberOfTapsRequired = 2;
-    tap.cancelsTouchesInView = NO;
-    tap.delaysTouchesBegan = NO;
-    tap.delaysTouchesEnded = NO;
-    [cell.contentView addGestureRecognizer:tap];
-    objc_setAssociatedObject(cell, kIGRSUBGestureInstalledKey, helper, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-static void IGRSUBAttachNativeSettingsBarButton(UIViewController *vc) {
-    if (!vc || !vc.navigationItem) {
-        return;
-    }
-    for (UIBarButtonItem *item in vc.navigationItem.rightBarButtonItems) {
-        if (item.tag == kIGRSUBSettingsBarButtonTag) {
-            return;
-        }
-    }
-    IGRSUBSettingsTriggerHelper *helper = objc_getAssociatedObject(vc, kIGRSUBSettingsHelperKey);
-    if (!helper) {
-        helper = [[IGRSUBSettingsTriggerHelper alloc] init];
-        helper.hostViewController = vc;
-        objc_setAssociatedObject(vc, kIGRSUBSettingsHelperKey, helper, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    UIImage *icon = [UIImage systemImageNamed:@"captions.bubble"];
-    UIBarButtonItem *btn = nil;
-    if (icon) {
-        btn = [[UIBarButtonItem alloc] initWithImage:icon
-                                               style:UIBarButtonItemStylePlain
-                                              target:helper
-                                              action:@selector(handleOpenSettings:)];
-    } else {
-        btn = [[UIBarButtonItem alloc] initWithTitle:@"ترجمة"
-                                               style:UIBarButtonItemStylePlain
-                                              target:helper
-                                              action:@selector(handleOpenSettings:)];
-    }
-    btn.tag = kIGRSUBSettingsBarButtonTag;
-    btn.accessibilityLabel = @"إعدادات ترجمة الريلز";
-
-    NSMutableArray<UIBarButtonItem *> *items = [NSMutableArray array];
-    if (vc.navigationItem.rightBarButtonItems.count > 0) {
-        [items addObjectsFromArray:vc.navigationItem.rightBarButtonItems];
-    }
-    [items addObject:btn];
-    vc.navigationItem.rightBarButtonItems = items;
-}
-
-#pragma mark - Active Reel Evaluation & Activation
-
-static BOOL IGRSUBCellIsPrimaryVisibleOnScreen(UICollectionViewCell *cell) {
-    UIWindow *win = cell.window;
-    if (!win || cell.hidden || cell.alpha < 0.5) {
-        return NO;
-    }
-    CGRect frameInWin = [cell convertRect:cell.bounds toView:win];
-    if (CGRectIsEmpty(frameInWin) || frameInWin.size.height < 200.0) {
-        return NO;
-    }
-    CGRect inter = CGRectIntersection(frameInWin, win.bounds);
-    CGFloat visibleRatio = inter.size.height / MAX(1.0, win.bounds.size.height);
-    return (visibleRatio >= 0.55);
-}
-
-static void IGRSUBEvaluateCandidateCell(UICollectionViewCell *cell) {
-    if (!cell || !IGRSUBCellIsPrimaryVisibleOnScreen(cell)) {
-        return;
-    }
-    IGRSUBInstallTwoFingerGestureIfNeeded(cell);
-
-    NSString *mediaID = nil;
-    NSString *dashXML = nil;
-    NSURL *fallbackURL = nil;
-    id playerObj = nil;
-
-    NSMutableSet<NSValue *> *visited = [NSMutableSet set];
-    IGRSUBInspectObjectGraph(cell, 0, visited, &mediaID, &dashXML, &fallbackURL, &playerObj);
-
-    if (!playerObj || (!dashXML && !fallbackURL)) {
-        AVPlayer *avPlayer = IGRSUBFindAVPlayerInView(cell, 0);
-        if (avPlayer) {
-            if (!playerObj) {
-                playerObj = avPlayer;
-            }
-            if (!fallbackURL && [avPlayer.currentItem.asset isKindOfClass:[AVURLAsset class]]) {
-                NSURL *assetURL = ((AVURLAsset *)avPlayer.currentItem.asset).URL;
-                if (assetURL.absoluteString.length > 0) {
-                    fallbackURL = assetURL;
-                }
-            }
-        }
-    }
-
-    if (!mediaID || (!dashXML && !fallbackURL) || !playerObj) {
-        UIViewController *ownerVC = IGRSUBOwningViewController(cell);
-        if (ownerVC) {
-            IGRSUBInspectObjectGraph(ownerVC, 1, visited, &mediaID, &dashXML, &fallbackURL, &playerObj);
-        }
-    }
-
-    if (!dashXML && !fallbackURL) {
-        return;
-    }
-    if (mediaID.length == 0) {
-        mediaID = fallbackURL.absoluteString ?: [NSString stringWithFormat:@"reel_%lu", (unsigned long)dashXML.hash];
-    }
-
-    CGFloat bottomInset = MAX(152.0, cell.safeAreaInsets.bottom + 118.0);
-    IGRSUBCoordinator *coordinator = [IGRSUBCoordinator sharedCoordinator];
-
-    if (gActiveReelsCell == cell && gActiveMediaID && [gActiveMediaID isEqualToString:mediaID]) {
-        [coordinator updateBottomInset:bottomInset];
-        return;
-    }
-
-    gActiveReelsCell = cell;
-    gActiveMediaID = [mediaID copy];
-
-    [coordinator attachToContainerView:cell.contentView bottomInset:bottomInset];
-
-    __weak id weakPlayer = playerObj;
-    __weak UICollectionViewCell *weakCell = cell;
-    [coordinator activateMediaID:mediaID
-                 dashManifestXML:dashXML
-                     fallbackURL:fallbackURL
-             currentTimeProvider:^NSTimeInterval {
-                 id strongPlayer = weakPlayer;
-                 NSTimeInterval t = IGRSUBReadTimeFromPlayer(strongPlayer);
-                 if (t >= 0.0) {
-                     return t;
-                 }
-                 UICollectionViewCell *strongCell = weakCell;
-                 if (strongCell) {
-                     AVPlayer *av = IGRSUBFindAVPlayerInView(strongCell, 0);
-                     NSTimeInterval avT = IGRSUBReadTimeFromPlayer(av);
-                     if (avT >= 0.0) {
-                         return avT;
-                     }
-                 }
-                 return 0.0;
-             }];
-}
-
-static void IGRSUBScheduleCellEvaluation(UICollectionViewCell *cell) {
-    if (!cell) {
-        return;
-    }
-    __weak UICollectionViewCell *weakCell = cell;
-    if (gEvaluationScheduled) {
-        return;
-    }
-    gEvaluationScheduled = YES;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        gEvaluationScheduled = NO;
-        UICollectionViewCell *strongCell = weakCell;
-        if (strongCell) {
-            IGRSUBEvaluateCandidateCell(strongCell);
+static void IGRSUBRequestSettingsPresentation(void) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kIGRSUBPostMenuPresentationDelay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        UIViewController *top = IGRSUBTopViewController();
+        if (top) {
+            [[IGRSUBCoordinator sharedCoordinator] presentSettingsFromViewController:top];
         }
     });
 }
 
-static void IGRSUBDeactivateIfActiveCell(UICollectionViewCell * _Nullable cell) {
-    if (!cell || cell == gActiveReelsCell) {
-        gActiveReelsCell = nil;
-        gActiveMediaID = nil;
+#pragma mark - Media extraction from Reels cells
+
+static void IGRSUBCollectFromProvider(id provider,
+                                      NSString **outMediaID,
+                                      NSString **outDashXML,
+                                      NSURL **outURL) {
+    if (!provider) return;
+
+    if (outDashXML && *outDashXML == nil) {
+        id dash = IGRSUBCallObject(provider, NSSelectorFromString(@"dashManifestData"));
+        if ([dash isKindOfClass:[NSData class]] && [(NSData *)dash length] > 0) {
+            NSString *xml = [[NSString alloc] initWithData:(NSData *)dash encoding:NSUTF8StringEncoding];
+            if (xml.length > 0) {
+                *outDashXML = xml;
+            }
+        }
+    }
+
+    if (outURL && *outURL == nil) {
+        id urlCandidate = IGRSUBCallObject(provider, NSSelectorFromString(@"videoURLForCurrentNetworkConditions"));
+        if ([urlCandidate isKindOfClass:[NSURL class]]) {
+            *outURL = (NSURL *)urlCandidate;
+        }
+        if (*outURL == nil) {
+            id urls = IGRSUBCallObject(provider, NSSelectorFromString(@"allVideoURLs"));
+            if ([urls isKindOfClass:[NSArray class]]) {
+                for (id item in (NSArray *)urls) {
+                    if ([item isKindOfClass:[NSURL class]]) {
+                        *outURL = (NSURL *)item;
+                        break;
+                    }
+                    if ([item isKindOfClass:[NSString class]]) {
+                        NSURL *parsed = [NSURL URLWithString:(NSString *)item];
+                        if (parsed) {
+                            *outURL = parsed;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (outMediaID && *outMediaID == nil) {
+        id mid = IGRSUBCallObject(provider, NSSelectorFromString(@"mediaID"));
+        NSString *normalized = IGRSUBNormalizeIdentifier(mid);
+        if (normalized.length > 0) {
+            *outMediaID = normalized;
+        }
+    }
+}
+
+static NSArray *IGRSUBCandidateObjects(id attachCell, id hintCell) {
+    NSMutableArray *candidates = [NSMutableArray array];
+    void (^add)(id) = ^(id object) {
+        if (object && ![candidates containsObject:object]) {
+            [candidates addObject:object];
+        }
+    };
+
+    add(hintCell);
+    add(attachCell);
+    if (hintCell) {
+        add(IGRSUBCallObject(hintCell, NSSelectorFromString(@"videoCell")));
+        add(IGRSUBCallObject(hintCell, NSSelectorFromString(@"videoView")));
+        add(IGRSUBCallObject(hintCell, NSSelectorFromString(@"mediaView")));
+        add(IGRSUBCallObject(hintCell, NSSelectorFromString(@"videoViewIfAvailable")));
+    }
+    if (attachCell && attachCell != hintCell) {
+        add(IGRSUBCallObject(attachCell, NSSelectorFromString(@"videoCell")));
+        add(IGRSUBCallObject(attachCell, NSSelectorFromString(@"videoView")));
+        add(IGRSUBCallObject(attachCell, NSSelectorFromString(@"mediaView")));
+        add(IGRSUBCallObject(attachCell, NSSelectorFromString(@"videoViewIfAvailable")));
+    }
+
+    NSUInteger baseCount = candidates.count;
+    for (NSUInteger index = 0; index < baseCount; index++) {
+        id object = candidates[index];
+        add(IGRSUBCallObject(object, NSSelectorFromString(@"videoViewIfAvailable")));
+        add(IGRSUBCallObject(object, NSSelectorFromString(@"videoView")));
+        add(IGRSUBCallObject(object, NSSelectorFromString(@"mediaView")));
+    }
+    return [candidates copy];
+}
+
+static void IGRSUBResolveMediaInfo(id attachCell,
+                                   id hintCell,
+                                   NSString **outMediaID,
+                                   NSString **outDashXML,
+                                   NSURL **outURL) {
+    NSString *mediaID = nil;
+    NSString *dashXML = nil;
+    NSURL *url = nil;
+
+    NSArray *candidates = IGRSUBCandidateObjects(attachCell, hintCell);
+    for (id candidate in candidates) {
+        if (mediaID.length == 0) {
+            id pk = IGRSUBCallObject(candidate, NSSelectorFromString(@"mediaPk"));
+            mediaID = IGRSUBNormalizeIdentifier(pk);
+        }
+        if (mediaID.length == 0) {
+            id mid = IGRSUBCallObject(candidate, NSSelectorFromString(@"mediaID"));
+            mediaID = IGRSUBNormalizeIdentifier(mid);
+        }
+        if ([candidate respondsToSelector:NSSelectorFromString(@"videoURLProvider")]) {
+            id provider = IGRSUBCallObject(candidate, NSSelectorFromString(@"videoURLProvider"));
+            IGRSUBCollectFromProvider(provider, &mediaID, &dashXML, &url);
+        }
+        if (dashXML.length == 0 && url == nil &&
+            [candidate respondsToSelector:NSSelectorFromString(@"dashManifestData")]) {
+            IGRSUBCollectFromProvider(candidate, &mediaID, &dashXML, &url);
+        }
+        if (dashXML.length == 0 && url == nil) {
+            id legacyVideo = IGRSUBReadObjectIvar(candidate, "_video");
+            if (legacyVideo) {
+                IGRSUBCollectFromProvider(legacyVideo, &mediaID, &dashXML, &url);
+            }
+        }
+        if (mediaID.length > 0 && dashXML.length > 0 && url != nil) {
+            break;
+        }
+    }
+
+    if (outMediaID) *outMediaID = mediaID;
+    if (outDashXML) *outDashXML = dashXML;
+    if (outURL) *outURL = url;
+}
+
+#pragma mark - Playback lifecycle
+
+static void IGRSUBInstallSettingsHooks(void);
+
+static void IGRSUBHandleCellPlayback(id attachCell, id hintCell) {
+    if (!attachCell) return;
+    if (![NSThread isMainThread]) {
+        __weak id weakAttach = attachCell;
+        __weak id weakHint = hintCell;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            IGRSUBHandleCellPlayback(weakAttach, weakHint);
+        });
+        return;
+    }
+
+    IGRSUBInstallSettingsHooks();
+
+    NSString *mediaID = nil;
+    NSString *dashXML = nil;
+    NSURL *url = nil;
+    IGRSUBResolveMediaInfo(attachCell, hintCell, &mediaID, &dashXML, &url);
+    if (mediaID.length == 0) return;
+
+    UIView *containerView = IGRSUBContentViewForCell(attachCell);
+    if (!containerView) return;
+    IGRSUBCoordinator *coordinator = [IGRSUBCoordinator sharedCoordinator];
+    [coordinator attachToContainerView:containerView bottomInset:kIGRSUBBottomInset];
+
+    if (dashXML.length == 0 && url == nil) {
+        return;
+    }
+
+    if (gIGRSUBActiveCell == containerView && [gIGRSUBActiveMediaID isEqualToString:mediaID]) {
+        return;
+    }
+
+    gIGRSUBActiveCell = containerView;
+    gIGRSUBActiveMediaID = [mediaID copy];
+
+    __weak id weakCell = attachCell;
+    NSTimeInterval (^timeProvider)(void) = ^NSTimeInterval(void) {
+        __strong id strongCell = weakCell;
+        if (!strongCell) return 0.0;
+        return IGRSUBCallDouble(strongCell, NSSelectorFromString(@"currentPlaybackTime"));
+    };
+
+    [[IGRSUBLogger sharedLogger] logStage:@"BRIDGE"
+                                  message:[NSString stringWithFormat:@"activate media=%@ dash=%lu url=%d",
+                                                                     mediaID,
+                                                                     (unsigned long)dashXML.length,
+                                                                     url != nil ? 1 : 0]];
+    [coordinator activateMediaID:mediaID dashManifestXML:dashXML fallbackURL:url currentTimeProvider:timeProvider];
+}
+
+static void IGRSUBHandleCellLayout(id cell) {
+    if (![NSThread isMainThread]) return;
+    UIView *containerView = IGRSUBContentViewForCell(cell);
+    if (!containerView) return;
+    if (gIGRSUBActiveCell == containerView && gIGRSUBActiveMediaID.length > 0) {
+        [[IGRSUBCoordinator sharedCoordinator] attachToContainerView:containerView bottomInset:kIGRSUBBottomInset];
+    }
+}
+
+static void IGRSUBHandleCellReuse(id cell) {
+    if (![NSThread isMainThread]) return;
+    UIView *containerView = IGRSUBContentViewForCell(cell);
+    if (containerView && gIGRSUBActiveCell == containerView) {
+        gIGRSUBActiveCell = nil;
+        gIGRSUBActiveMediaID = nil;
         [[IGRSUBCoordinator sharedCoordinator] deactivateCurrentMedia];
     }
 }
 
-#pragma mark - Safe Per-Class Swizzling Trampolines
+#pragma mark - Reels cell hooks
 
-static IMP _Nullable IGRSUBInstallSwizzle(Class cls, SEL sel, IMP newIMP) {
-    Method m = class_getInstanceMethod(cls, sel);
-    if (!m) {
-        return NULL;
+static void IGRSUBHooked_VideoCell_PlayWithReason(id self, SEL _cmd, NSInteger reason) {
+    if (gOrigVideoCellPlayWithReason) {
+        ((void (*)(id, SEL, NSInteger))gOrigVideoCellPlayWithReason)(self, _cmd, reason);
     }
-    IMP origIMP = method_getImplementation(m);
-    if (class_addMethod(cls, sel, newIMP, method_getTypeEncoding(m))) {
-        return origIMP;
-    }
-    return method_setImplementation(m, newIMP);
+    IGRSUBHandleCellPlayback(self, self);
 }
 
-// 1) IGSundialViewerVideoCell
-static IMP _Nullable gOrigVideoCellDidMove = NULL;
-static IMP _Nullable gOrigVideoCellLayout = NULL;
-static IMP _Nullable gOrigVideoCellReuse = NULL;
-
-static void IGRSUB_VideoCell_didMoveToWindow(id self, SEL _cmd) {
-    if (gOrigVideoCellDidMove) {
-        ((void (*)(id, SEL))gOrigVideoCellDidMove)(self, _cmd);
+static void IGRSUBHooked_VideoCell_DidStartPlaying(id self, SEL _cmd, id playbackView) {
+    if (gOrigVideoCellDidStartPlaying) {
+        ((void (*)(id, SEL, id))gOrigVideoCellDidStartPlaying)(self, _cmd, playbackView);
     }
-    UICollectionViewCell *cell = (UICollectionViewCell *)self;
-    if (cell.window) {
-        IGRSUBScheduleCellEvaluation(cell);
-    } else {
-        IGRSUBDeactivateIfActiveCell(cell);
-    }
+    IGRSUBHandleCellPlayback(self, self);
 }
 
-static void IGRSUB_VideoCell_layoutSubviews(id self, SEL _cmd) {
-    if (gOrigVideoCellLayout) {
-        ((void (*)(id, SEL))gOrigVideoCellLayout)(self, _cmd);
+static void IGRSUBHooked_VideoCell_DidLoadVideo(id self, SEL _cmd, id playbackView) {
+    if (gOrigVideoCellDidLoadVideo) {
+        ((void (*)(id, SEL, id))gOrigVideoCellDidLoadVideo)(self, _cmd, playbackView);
     }
-    UICollectionViewCell *cell = (UICollectionViewCell *)self;
-    if (cell.window && IGRSUBCellIsPrimaryVisibleOnScreen(cell)) {
-        if (gActiveReelsCell != cell) {
-            IGRSUBScheduleCellEvaluation(cell);
-        } else {
-            CGFloat bottomInset = MAX(152.0, cell.safeAreaInsets.bottom + 118.0);
-            [[IGRSUBCoordinator sharedCoordinator] updateBottomInset:bottomInset];
+    IGRSUBHandleCellPlayback(self, self);
+}
+
+static void IGRSUBHooked_VideoCell_LayoutSubviews(id self, SEL _cmd) {
+    if (gOrigVideoCellLayoutSubviews) {
+        ((void (*)(id, SEL))gOrigVideoCellLayoutSubviews)(self, _cmd);
+    }
+    IGRSUBHandleCellLayout(self);
+}
+
+static void IGRSUBHooked_VideoCell_PrepareForReuse(id self, SEL _cmd) {
+    if (gOrigVideoCellPrepareForReuse) {
+        ((void (*)(id, SEL))gOrigVideoCellPrepareForReuse)(self, _cmd);
+    }
+    IGRSUBHandleCellReuse(self);
+}
+
+static void IGRSUBHooked_Carousel_StartPlaying(id self, SEL _cmd, id carouselVideoCell) {
+    if (gOrigCarouselDidStartPlaying) {
+        ((void (*)(id, SEL, id))gOrigCarouselDidStartPlaying)(self, _cmd, carouselVideoCell);
+    }
+    IGRSUBHandleCellPlayback(self, carouselVideoCell ? carouselVideoCell : self);
+}
+
+static void IGRSUBHooked_Carousel_LayoutSubviews(id self, SEL _cmd) {
+    if (gOrigCarouselLayoutSubviews) {
+        ((void (*)(id, SEL))gOrigCarouselLayoutSubviews)(self, _cmd);
+    }
+    IGRSUBHandleCellLayout(self);
+}
+
+static void IGRSUBHooked_Carousel_PrepareForReuse(id self, SEL _cmd) {
+    if (gOrigCarouselPrepareForReuse) {
+        ((void (*)(id, SEL))gOrigCarouselPrepareForReuse)(self, _cmd);
+    }
+    IGRSUBHandleCellReuse(self);
+}
+
+#pragma mark - Menu hooks (IGActionSheetController / IGDSMenu)
+
+static NSArray *IGRSUBArrayByAppendingAction(id actions) {
+    if (![actions isKindOfClass:[NSArray class]]) return actions;
+    NSArray *array = (NSArray *)actions;
+    for (id object in array) {
+        if (objc_getAssociatedObject(object, &kIGRSUBMarkerAssociationKey)) return array;
+    }
+
+    Class actionClass = NSClassFromString(@"IGActionSheetControllerAction");
+    if (!actionClass) return array;
+    SEL initSelector = NSSelectorFromString(@"initWithTitle:subtitle:style:handler:accessibilityIdentifier:accessibilityLabel:");
+    if (![actionClass instancesRespondToSelector:initSelector]) return array;
+    IMP imp = [actionClass instanceMethodForSelector:initSelector];
+    if (!imp) return array;
+
+    dispatch_block_t handler = ^{
+        IGRSUBRequestSettingsPresentation();
+    };
+    typedef id (*IGRSUBInitActionFn)(id, SEL, NSString *, NSString *, NSInteger, dispatch_block_t, NSString *, NSString *);
+    IGRSUBInitActionFn initFn = (IGRSUBInitActionFn)(void *)imp;
+    id action = initFn([actionClass alloc],
+                       initSelector,
+                       kIGRSUBRowTitle,
+                       nil,
+                       0,
+                       handler,
+                       kIGRSUBMenuRowAccessibilityIdentifier,
+                       kIGRSUBRowTitle);
+    if (!action) return array;
+
+    objc_setAssociatedObject(action, &kIGRSUBMarkerAssociationKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMutableArray *mutable = [array mutableCopy];
+    [mutable addObject:action];
+    return [mutable copy];
+}
+
+static NSArray *IGRSUBArrayByAppendingMenuItem(id items) {
+    if (![items isKindOfClass:[NSArray class]]) return items;
+    NSArray *array = (NSArray *)items;
+    for (id object in array) {
+        if (objc_getAssociatedObject(object, &kIGRSUBMarkerAssociationKey)) return array;
+    }
+
+    Class itemClass = NSClassFromString(@"IGDSMenuItem");
+    if (!itemClass) return array;
+    SEL initSelector = NSSelectorFromString(@"initWithTitle:image:handler:");
+    if (![itemClass instancesRespondToSelector:initSelector]) return array;
+    IMP imp = [itemClass instanceMethodForSelector:initSelector];
+    if (!imp) return array;
+
+    dispatch_block_t handler = ^{
+        IGRSUBRequestSettingsPresentation();
+    };
+    typedef id (*IGRSUBInitMenuItemFn)(id, SEL, NSString *, UIImage *, dispatch_block_t);
+    IGRSUBInitMenuItemFn initFn = (IGRSUBInitMenuItemFn)(void *)imp;
+    UIImage *icon = [UIImage systemImageNamed:@"captions.bubble"];
+    id item = initFn([itemClass alloc], initSelector, kIGRSUBRowTitle, icon, handler);
+    if (!item) return array;
+
+    objc_setAssociatedObject(item, &kIGRSUBMarkerAssociationKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMutableArray *mutable = [array mutableCopy];
+    [mutable addObject:item];
+    return [mutable copy];
+}
+
+static id IGRSUBHooked_ActionSheet_InitActions(id self, SEL _cmd, id actions) {
+    NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
+    if (!gOrigActionSheetInitActions) return nil;
+    return ((id (*)(id, SEL, id))gOrigActionSheetInitActions)(self, _cmd, newActions);
+}
+
+static id IGRSUBHooked_ActionSheet_InitActionsTag(id self, SEL _cmd, id actions, id tag) {
+    NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
+    if (!gOrigActionSheetInitActionsTag) return nil;
+    return ((id (*)(id, SEL, id, id))gOrigActionSheetInitActionsTag)(self, _cmd, newActions, tag);
+}
+
+static id IGRSUBHooked_ActionSheet_InitActionsMetaTag(id self, SEL _cmd, id actions, id metadata, id tag) {
+    NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
+    if (!gOrigActionSheetInitActionsMetaTag) return nil;
+    return ((id (*)(id, SEL, id, id, id))gOrigActionSheetInitActionsMetaTag)(self, _cmd, newActions, metadata, tag);
+}
+
+static id IGRSUBHooked_ActionSheet_InitHeaderActionsMetaTag(id self, SEL _cmd, id header, id actions, id metadata, id tag) {
+    NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
+    if (!gOrigActionSheetInitHeaderActionsMetaTag) return nil;
+    return ((id (*)(id, SEL, id, id, id, id))gOrigActionSheetInitHeaderActionsMetaTag)(self, _cmd, header, newActions, metadata, tag);
+}
+
+static id IGRSUBHooked_ActionSheet_InitFull(id self, SEL _cmd, id header, id primaryText, id secondaryText, id actions, id layoutSpec, id tag) {
+    NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
+    if (!gOrigActionSheetInitFull) return nil;
+    return ((id (*)(id, SEL, id, id, id, id, id, id))gOrigActionSheetInitFull)(self, _cmd, header, primaryText, secondaryText, newActions, layoutSpec, tag);
+}
+
+static id IGRSUBHooked_DSMenu_InitItems(id self, SEL _cmd, id items) {
+    NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
+    if (!gOrigDSMenuInitItems) return nil;
+    return ((id (*)(id, SEL, id))gOrigDSMenuInitItems)(self, _cmd, newItems);
+}
+
+static id IGRSUBHooked_DSMenu_InitItemsEdr(id self, SEL _cmd, id items, BOOL edr) {
+    NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
+    if (!gOrigDSMenuInitItemsEdr) return nil;
+    return ((id (*)(id, SEL, id, BOOL))gOrigDSMenuInitItemsEdr)(self, _cmd, newItems, edr);
+}
+
+static id IGRSUBHooked_DSMenu_InitItemsEdrHeader(id self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
+    NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
+    if (!gOrigDSMenuInitItemsEdrHeader) return nil;
+    return ((id (*)(id, SEL, id, BOOL, id))gOrigDSMenuInitItemsEdrHeader)(self, _cmd, newItems, edr, headerLabelText);
+}
+
+static id IGRSUBHooked_DSMenu_InitItemsEdrHeaderScroll(id self, SEL _cmd, id items, BOOL edr, id headerLabelText, BOOL enableScrollToDismiss) {
+    NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
+    if (!gOrigDSMenuInitItemsEdrHeaderScroll) return nil;
+    return ((id (*)(id, SEL, id, BOOL, id, BOOL))gOrigDSMenuInitItemsEdrHeaderScroll)(self, _cmd, newItems, edr, headerLabelText, enableScrollToDismiss);
+}
+
+static id IGRSUBHooked_DSMenu_InitItemsNoWindow(id self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
+    NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
+    if (!gOrigDSMenuInitItemsNoWindow) return nil;
+    return ((id (*)(id, SEL, id, BOOL, id))gOrigDSMenuInitItemsNoWindow)(self, _cmd, newItems, edr, headerLabelText);
+}
+
+#pragma mark - Beegram SettingsViewController row
+
+static NSInteger IGRSUBBaseSettingsSectionCount(id self, UITableView *tableView) {
+    if (!gOrigSettingsNumberOfSections) return 0;
+    SEL selector = NSSelectorFromString(@"numberOfSectionsInTableView:");
+    return ((NSInteger (*)(id, SEL, UITableView *))gOrigSettingsNumberOfSections)(self, selector, tableView);
+}
+
+static NSInteger IGRSUBHooked_Settings_NumberOfSections(id self, SEL _cmd, UITableView *tableView) {
+    NSInteger base = 0;
+    if (gOrigSettingsNumberOfSections) {
+        base = ((NSInteger (*)(id, SEL, UITableView *))gOrigSettingsNumberOfSections)(self, _cmd, tableView);
+    }
+    return base + 1;
+}
+
+static NSInteger IGRSUBHooked_Settings_NumberOfRows(id self, SEL _cmd, UITableView *tableView, NSInteger section) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (section == base) return 1;
+    if (section < 0 || section > base) return 0;
+    if (!gOrigSettingsNumberOfRows) return 0;
+    return ((NSInteger (*)(id, SEL, UITableView *, NSInteger))gOrigSettingsNumberOfRows)(self, _cmd, tableView, section);
+}
+
+static id IGRSUBHooked_Settings_CellForRow(id self, SEL _cmd, UITableView *tableView, NSIndexPath *indexPath) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (indexPath.section == base) {
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kIGRSUBRowCellIdentifier];
+        if (!cell) {
+            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+                                          reuseIdentifier:kIGRSUBRowCellIdentifier];
+            cell.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+            cell.textLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightMedium];
+            cell.textLabel.textColor = [UIColor labelColor];
+            cell.textLabel.textAlignment = NSTextAlignmentNatural;
+            cell.detailTextLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightRegular];
+            cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
+            cell.detailTextLabel.textAlignment = NSTextAlignmentNatural;
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            cell.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
         }
+        BOOL enabled = [IGRSUBConfig sharedConfig].autoTranslateEnabled;
+        cell.textLabel.text = kIGRSUBRowTitle;
+        cell.detailTextLabel.text = enabled ? kIGRSUBRowSubtitleEnabled : kIGRSUBRowSubtitleDisabled;
+        cell.imageView.image = [UIImage systemImageNamed:@"captions.bubble"];
+        cell.imageView.tintColor = [UIColor systemBlueColor];
+        return cell;
     }
+    if (!gOrigSettingsCellForRow || indexPath.section < 0 || indexPath.section > base) {
+        return [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    }
+    return ((id (*)(id, SEL, UITableView *, NSIndexPath *))gOrigSettingsCellForRow)(self, _cmd, tableView, indexPath);
 }
 
-static void IGRSUB_VideoCell_prepareForReuse(id self, SEL _cmd) {
-    IGRSUBDeactivateIfActiveCell((UICollectionViewCell *)self);
-    if (gOrigVideoCellReuse) {
-        ((void (*)(id, SEL))gOrigVideoCellReuse)(self, _cmd);
-    }
-}
-
-// 2) IGSundialViewerCarouselVideoCell
-static IMP _Nullable gOrigCarouselCellDidMove = NULL;
-static IMP _Nullable gOrigCarouselCellLayout = NULL;
-static IMP _Nullable gOrigCarouselCellReuse = NULL;
-
-static void IGRSUB_CarouselCell_didMoveToWindow(id self, SEL _cmd) {
-    if (gOrigCarouselCellDidMove) {
-        ((void (*)(id, SEL))gOrigCarouselCellDidMove)(self, _cmd);
-    }
-    UICollectionViewCell *cell = (UICollectionViewCell *)self;
-    if (cell.window) {
-        IGRSUBScheduleCellEvaluation(cell);
-    } else {
-        IGRSUBDeactivateIfActiveCell(cell);
-    }
-}
-
-static void IGRSUB_CarouselCell_layoutSubviews(id self, SEL _cmd) {
-    if (gOrigCarouselCellLayout) {
-        ((void (*)(id, SEL))gOrigCarouselCellLayout)(self, _cmd);
-    }
-    UICollectionViewCell *cell = (UICollectionViewCell *)self;
-    if (cell.window && IGRSUBCellIsPrimaryVisibleOnScreen(cell)) {
-        if (gActiveReelsCell != cell) {
-            IGRSUBScheduleCellEvaluation(cell);
+static void IGRSUBHooked_Settings_DidSelectRow(id self, SEL _cmd, UITableView *tableView, NSIndexPath *indexPath) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (indexPath.section == base) {
+        [tableView deselectRowAtIndexPath:indexPath animated:YES];
+        if ([self isKindOfClass:[UIViewController class]]) {
+            [[IGRSUBCoordinator sharedCoordinator] presentSettingsFromViewController:(UIViewController *)self];
         }
+        return;
+    }
+    if (!gOrigSettingsDidSelectRow || indexPath.section < 0 || indexPath.section > base) return;
+    ((void (*)(id, SEL, UITableView *, NSIndexPath *))gOrigSettingsDidSelectRow)(self, _cmd, tableView, indexPath);
+}
+
+static id IGRSUBHooked_Settings_ViewForHeader(id self, SEL _cmd, UITableView *tableView, NSInteger section) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (section == base || section < 0 || section > base) return nil;
+    if (!gOrigSettingsViewForHeader) return nil;
+    return ((id (*)(id, SEL, UITableView *, NSInteger))gOrigSettingsViewForHeader)(self, _cmd, tableView, section);
+}
+
+static id IGRSUBHooked_Settings_ViewForFooter(id self, SEL _cmd, UITableView *tableView, NSInteger section) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (section == base || section < 0 || section > base) return nil;
+    if (!gOrigSettingsViewForFooter) return nil;
+    return ((id (*)(id, SEL, UITableView *, NSInteger))gOrigSettingsViewForFooter)(self, _cmd, tableView, section);
+}
+
+static id IGRSUBHooked_Settings_TitleForFooter(id self, SEL _cmd, UITableView *tableView, NSInteger section) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (section == base || section < 0 || section > base) return nil;
+    if (!gOrigSettingsTitleForFooter) return nil;
+    return ((id (*)(id, SEL, UITableView *, NSInteger))gOrigSettingsTitleForFooter)(self, _cmd, tableView, section);
+}
+
+static void IGRSUBHooked_Settings_WillDisplayCell(id self, SEL _cmd, UITableView *tableView, UITableViewCell *cell, NSIndexPath *indexPath) {
+    NSInteger base = IGRSUBBaseSettingsSectionCount(self, tableView);
+    if (indexPath.section == base || indexPath.section < 0 || indexPath.section > base) return;
+    if (!gOrigSettingsWillDisplayCell) return;
+    ((void (*)(id, SEL, UITableView *, UITableViewCell *, NSIndexPath *))gOrigSettingsWillDisplayCell)(self, _cmd, tableView, cell, indexPath);
+}
+
+static void IGRSUBInstallSettingsHooks(void) {
+    if (gIGRSUBSettingsHooksInstalled) return;
+    Class settingsClass = NSClassFromString(@"SettingsViewController");
+    if (!settingsClass) return;
+    gIGRSUBSettingsHooksInstalled = YES;
+
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"numberOfSectionsInTableView:"), (IMP)IGRSUBHooked_Settings_NumberOfSections, &gOrigSettingsNumberOfSections);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:numberOfRowsInSection:"), (IMP)IGRSUBHooked_Settings_NumberOfRows, &gOrigSettingsNumberOfRows);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:cellForRowAtIndexPath:"), (IMP)IGRSUBHooked_Settings_CellForRow, &gOrigSettingsCellForRow);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:didSelectRowAtIndexPath:"), (IMP)IGRSUBHooked_Settings_DidSelectRow, &gOrigSettingsDidSelectRow);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:viewForHeaderInSection:"), (IMP)IGRSUBHooked_Settings_ViewForHeader, &gOrigSettingsViewForHeader);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:viewForFooterInSection:"), (IMP)IGRSUBHooked_Settings_ViewForFooter, &gOrigSettingsViewForFooter);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:titleForFooterInSection:"), (IMP)IGRSUBHooked_Settings_TitleForFooter, &gOrigSettingsTitleForFooter);
+    IGRSUBSwizzleInstance(settingsClass, NSSelectorFromString(@"tableView:willDisplayCell:forRowAtIndexPath:"), (IMP)IGRSUBHooked_Settings_WillDisplayCell, &gOrigSettingsWillDisplayCell);
+}
+
+#pragma mark - Installation
+
+static void IGRSUBInstallPlaybackHooks(void) {
+    Class videoCell = NSClassFromString(@"IGSundialViewerVideoCell");
+    if (videoCell) {
+        IGRSUBSwizzleInstance(videoCell, NSSelectorFromString(@"playWithReason:"), (IMP)IGRSUBHooked_VideoCell_PlayWithReason, &gOrigVideoCellPlayWithReason);
+        IGRSUBSwizzleInstance(videoCell, NSSelectorFromString(@"sundialVideoPlaybackViewDidStartPlaying:"), (IMP)IGRSUBHooked_VideoCell_DidStartPlaying, &gOrigVideoCellDidStartPlaying);
+        IGRSUBSwizzleInstance(videoCell, NSSelectorFromString(@"sundialVideoPlaybackViewDidLoadVideo:"), (IMP)IGRSUBHooked_VideoCell_DidLoadVideo, &gOrigVideoCellDidLoadVideo);
+        IGRSUBSwizzleInstance(videoCell, NSSelectorFromString(@"layoutSubviews"), (IMP)IGRSUBHooked_VideoCell_LayoutSubviews, &gOrigVideoCellLayoutSubviews);
+        IGRSUBSwizzleInstance(videoCell, NSSelectorFromString(@"prepareForReuse"), (IMP)IGRSUBHooked_VideoCell_PrepareForReuse, &gOrigVideoCellPrepareForReuse);
+    }
+
+    Class carouselCell = NSClassFromString(@"IGSundialViewerCarouselCell");
+    if (carouselCell) {
+        IGRSUBSwizzleInstance(carouselCell, NSSelectorFromString(@"carouselVideoCellDidStartPlaying:"), (IMP)IGRSUBHooked_Carousel_StartPlaying, &gOrigCarouselDidStartPlaying);
+        IGRSUBSwizzleInstance(carouselCell, NSSelectorFromString(@"layoutSubviews"), (IMP)IGRSUBHooked_Carousel_LayoutSubviews, &gOrigCarouselLayoutSubviews);
+        IGRSUBSwizzleInstance(carouselCell, NSSelectorFromString(@"prepareForReuse"), (IMP)IGRSUBHooked_Carousel_PrepareForReuse, &gOrigCarouselPrepareForReuse);
     }
 }
 
-static void IGRSUB_CarouselCell_prepareForReuse(id self, SEL _cmd) {
-    IGRSUBDeactivateIfActiveCell((UICollectionViewCell *)self);
-    if (gOrigCarouselCellReuse) {
-        ((void (*)(id, SEL))gOrigCarouselCellReuse)(self, _cmd);
+static void IGRSUBInstallMenuHooks(void) {
+    Class actionSheet = NSClassFromString(@"IGActionSheetController");
+    if (actionSheet) {
+        IGRSUBSwizzleInstance(actionSheet, NSSelectorFromString(@"initWithActions:"), (IMP)IGRSUBHooked_ActionSheet_InitActions, &gOrigActionSheetInitActions);
+        IGRSUBSwizzleInstance(actionSheet, NSSelectorFromString(@"initWithActions:impressionTag:"), (IMP)IGRSUBHooked_ActionSheet_InitActionsTag, &gOrigActionSheetInitActionsTag);
+        IGRSUBSwizzleInstance(actionSheet, NSSelectorFromString(@"initWithActions:gnvContentMetadata:impressionTag:"), (IMP)IGRSUBHooked_ActionSheet_InitActionsMetaTag, &gOrigActionSheetInitActionsMetaTag);
+        IGRSUBSwizzleInstance(actionSheet, NSSelectorFromString(@"initWithHeader:actions:gnvContentMetadata:impressionTag:"), (IMP)IGRSUBHooked_ActionSheet_InitHeaderActionsMetaTag, &gOrigActionSheetInitHeaderActionsMetaTag);
+        IGRSUBSwizzleInstance(actionSheet, NSSelectorFromString(@"initWithHeader:primaryText:secondaryText:actions:layoutSpec:impressionTag:"), (IMP)IGRSUBHooked_ActionSheet_InitFull, &gOrigActionSheetInitFull);
+    }
+
+    Class dsMenu = NSClassFromString(@"IGDSMenu");
+    if (dsMenu) {
+        IGRSUBSwizzleInstance(dsMenu, NSSelectorFromString(@"initWithMenuItems:"), (IMP)IGRSUBHooked_DSMenu_InitItems, &gOrigDSMenuInitItems);
+        IGRSUBSwizzleInstance(dsMenu, NSSelectorFromString(@"initWithMenuItems:edr:"), (IMP)IGRSUBHooked_DSMenu_InitItemsEdr, &gOrigDSMenuInitItemsEdr);
+        IGRSUBSwizzleInstance(dsMenu, NSSelectorFromString(@"initWithMenuItems:edr:headerLabelText:"), (IMP)IGRSUBHooked_DSMenu_InitItemsEdrHeader, &gOrigDSMenuInitItemsEdrHeader);
+        IGRSUBSwizzleInstance(dsMenu, NSSelectorFromString(@"initWithMenuItems:edr:headerLabelText:enableScrollToDismiss:"), (IMP)IGRSUBHooked_DSMenu_InitItemsEdrHeaderScroll, &gOrigDSMenuInitItemsEdrHeaderScroll);
+        IGRSUBSwizzleInstance(dsMenu, NSSelectorFromString(@"initWithMenuItemsWithoutUIWindow:edr:headerLabelText:"), (IMP)IGRSUBHooked_DSMenu_InitItemsNoWindow, &gOrigDSMenuInitItemsNoWindow);
     }
 }
 
-// 3) Reels Feed Controllers
-static IMP _Nullable gOrigFeedWillDisappear = NULL;
-static IMP _Nullable gOrigProfileFeedWillDisappear = NULL;
-static IMP _Nullable gOrigDirectFeedWillDisappear = NULL;
-
-static void IGRSUB_FeedVC_viewWillDisappear(id self, SEL _cmd, BOOL animated) {
-    if (gOrigFeedWillDisappear) {
-        ((void (*)(id, SEL, BOOL))gOrigFeedWillDisappear)(self, _cmd, animated);
-    }
-    IGRSUBDeactivateIfActiveCell(nil);
-}
-
-static void IGRSUB_ProfileFeedVC_viewWillDisappear(id self, SEL _cmd, BOOL animated) {
-    if (gOrigProfileFeedWillDisappear) {
-        ((void (*)(id, SEL, BOOL))gOrigProfileFeedWillDisappear)(self, _cmd, animated);
-    }
-    IGRSUBDeactivateIfActiveCell(nil);
-}
-
-static void IGRSUB_DirectFeedVC_viewWillDisappear(id self, SEL _cmd, BOOL animated) {
-    if (gOrigDirectFeedWillDisappear) {
-        ((void (*)(id, SEL, BOOL))gOrigDirectFeedWillDisappear)(self, _cmd, animated);
-    }
-    IGRSUBDeactivateIfActiveCell(nil);
-}
-
-// 4) Native Settings Controllers
-static IMP _Nullable gOrigBeeSettingsAppear = NULL;
-static IMP _Nullable gOrigIGAccessSettingsAppear = NULL;
-
-static void IGRSUB_BeeSettings_viewDidAppear(id self, SEL _cmd, BOOL animated) {
-    if (gOrigBeeSettingsAppear) {
-        ((void (*)(id, SEL, BOOL))gOrigBeeSettingsAppear)(self, _cmd, animated);
-    }
-    IGRSUBAttachNativeSettingsBarButton((UIViewController *)self);
-}
-
-static void IGRSUB_IGAccessSettings_viewDidAppear(id self, SEL _cmd, BOOL animated) {
-    if (gOrigIGAccessSettingsAppear) {
-        ((void (*)(id, SEL, BOOL))gOrigIGAccessSettingsAppear)(self, _cmd, animated);
-    }
-    IGRSUBAttachNativeSettingsBarButton((UIViewController *)self);
-}
-
-#pragma mark - Silent Bootstrap
+@interface IGRSUBBridge ()
+- (instancetype)initPrivate;
+@end
 
 @implementation IGRSUBBridge
 
-+ (void)installIfNeeded {
++ (instancetype)sharedBridge {
+    static IGRSUBBridge *instance = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        Class videoCellCls = NSClassFromString(@"IGSundialViewerVideoCell");
-        if (videoCellCls) {
-            gOrigVideoCellDidMove = IGRSUBInstallSwizzle(videoCellCls, @selector(didMoveToWindow), (IMP)IGRSUB_VideoCell_didMoveToWindow);
-            gOrigVideoCellLayout = IGRSUBInstallSwizzle(videoCellCls, @selector(layoutSubviews), (IMP)IGRSUB_VideoCell_layoutSubviews);
-            gOrigVideoCellReuse = IGRSUBInstallSwizzle(videoCellCls, @selector(prepareForReuse), (IMP)IGRSUB_VideoCell_prepareForReuse);
-        }
-
-        Class carouselCellCls = NSClassFromString(@"IGSundialViewerCarouselVideoCell");
-        if (carouselCellCls && carouselCellCls != videoCellCls) {
-            gOrigCarouselCellDidMove = IGRSUBInstallSwizzle(carouselCellCls, @selector(didMoveToWindow), (IMP)IGRSUB_CarouselCell_didMoveToWindow);
-            gOrigCarouselCellLayout = IGRSUBInstallSwizzle(carouselCellCls, @selector(layoutSubviews), (IMP)IGRSUB_CarouselCell_layoutSubviews);
-            gOrigCarouselCellReuse = IGRSUBInstallSwizzle(carouselCellCls, @selector(prepareForReuse), (IMP)IGRSUB_CarouselCell_prepareForReuse);
-        }
-
-        Class feedVCCls = NSClassFromString(@"IGSundialFeedViewController");
-        if (feedVCCls) {
-            gOrigFeedWillDisappear = IGRSUBInstallSwizzle(feedVCCls, @selector(viewWillDisappear:), (IMP)IGRSUB_FeedVC_viewWillDisappear);
-        }
-
-        Class profileFeedVCCls = NSClassFromString(@"IGSundialProfileFeedViewController");
-        if (profileFeedVCCls) {
-            gOrigProfileFeedWillDisappear = IGRSUBInstallSwizzle(profileFeedVCCls, @selector(viewWillDisappear:), (IMP)IGRSUB_ProfileFeedVC_viewWillDisappear);
-        }
-
-        Class directFeedVCCls = NSClassFromString(@"IGDirectReplySundialFeedViewController");
-        if (directFeedVCCls) {
-            gOrigDirectFeedWillDisappear = IGRSUBInstallSwizzle(directFeedVCCls, @selector(viewWillDisappear:), (IMP)IGRSUB_DirectFeedVC_viewWillDisappear);
-        }
-
-        Class beeSettingsCls = NSClassFromString(@"BeeGramInternalSettingsViewController");
-        if (beeSettingsCls) {
-            gOrigBeeSettingsAppear = IGRSUBInstallSwizzle(beeSettingsCls, @selector(viewDidAppear:), (IMP)IGRSUB_BeeSettings_viewDidAppear);
-        }
-
-        Class igAccessCls = NSClassFromString(@"IGSettingsAccessibilityViewController");
-        if (igAccessCls) {
-            gOrigIGAccessSettingsAppear = IGRSUBInstallSwizzle(igAccessCls, @selector(viewDidAppear:), (IMP)IGRSUB_IGAccessSettings_viewDidAppear);
-        }
+        instance = [[IGRSUBBridge alloc] initPrivate];
     });
+    return instance;
+}
+
+- (instancetype)init {
+    return [[self class] sharedBridge];
+}
+
+- (instancetype)initPrivate {
+    self = [super init];
+    if (self) {
+        // Stateless facade; hooks are installed by -installHooks.
+    }
+    return self;
+}
+
+- (void)installHooks {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self installHooks];
+        });
+        return;
+    }
+    if (gIGRSUBHooksInstalled) return;
+    gIGRSUBHooksInstalled = YES;
+
+    IGRSUBInstallPlaybackHooks();
+    IGRSUBInstallMenuHooks();
+    IGRSUBInstallSettingsHooks();
 }
 
 @end
 
 __attribute__((constructor))
-static void IGRSUBBridgeBootstrap(void) {
-    // Silent initialization after launch so all dynamic frameworks are loaded; zero UI alerts.
-    [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
-                                                      object:nil
-                                                       queue:[NSOperationQueue mainQueue]
-                                                  usingBlock:^(__unused NSNotification *note) {
-        [IGRSUBBridge installIfNeeded];
-    }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [IGRSUBBridge installIfNeeded];
-    });
+static void IGRSUBBridgeConstructor(void) {
+    @autoreleasepool {
+        [[IGRSUBBridge sharedBridge] installHooks];
+    }
 }
-
-NS_ASSUME_NONNULL_END

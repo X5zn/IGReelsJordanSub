@@ -40,7 +40,7 @@ EXPECTED_MODULES = [
 ALLOWED_SYS_IMPORTS = {
     "Foundation/Foundation.h",
     "UIKit/UIKit.h",
-    "AVFoundation/AVFoundation.h", "CoreMedia/CoreMedia.h",
+    "AVFoundation/AVFoundation.h",
     "QuartzCore/QuartzCore.h",
     "CoreGraphics/CoreGraphics.h",
     "os/lock.h",

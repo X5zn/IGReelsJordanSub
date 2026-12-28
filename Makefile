@@ -1,6 +1,7 @@
-# Standalone ARM64 iOS Build System (macOS / Xcode iOS SDK)
-# Auto-discovers every src/*.m file so adding a future adapter requires zero Makefile edits.
-# Links strictly against standard Apple iOS system frameworks only.
+# Standalone ARM64 iOS dylib build (macOS / Xcode iOS SDK)
+# Auto-discovers every src/*.m file (v3.0 library modules + IGRSUBBridge runtime adapter).
+# Links strictly against standard Apple iOS system frameworks and libobjc only.
+# Never links CydiaSubstrate / ElleKit / any third-party hooking library.
 
 SDK       ?= $(shell xcrun --sdk iphoneos --show-sdk-path 2>/dev/null)
 CC        := xcrun --sdk iphoneos clang
@@ -27,7 +28,7 @@ COMMON_FLAGS := \
 
 LDFLAGS := \
 	-dynamiclib \
-	-install_name @rpath/IGReelsJordanSub.dylib \
+	-install_name @executable_path/IGReelsJordanSub.dylib \
 	-framework Foundation \
 	-framework UIKit \
 	-framework AVFoundation \

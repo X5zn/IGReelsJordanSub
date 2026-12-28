@@ -1,0 +1,237 @@
+{
+  "app": {
+    "CFBundleDisplayName": "Beegram",
+    "CFBundleExecutable": "Instagram",
+    "CFBundleIdentifier": "com.burbn.instagram",
+    "CFBundleName": "Beegram",
+    "CFBundleShortVersionString": "458.0.0",
+    "CFBundleVersion": "1131889781",
+    "MinimumOSVersion": "16.0",
+    "UIDeviceFamily": [
+      2,
+      1
+    ]
+  },
+  "frameworks": [
+    "CydiaSubstrate.framework",
+    "FBSharedFramework.framework",
+    "GoogleCast.framework",
+    "SpotifyiOS.framework",
+    "libavcodec.framework",
+    "libavutil.framework",
+    "libmobile_first_frame_pipeline.framework"
+  ],
+  "generated_by": "scripts/recon_beegram.py",
+  "images": {
+    "Beegram": {
+      "SettingsViewController": {
+        "class": {},
+        "instance": {
+          "numberOfSectionsInTableView:": "q24@0:8@16",
+          "sectionTitleForSection:": "@24@0:8q16",
+          "tableView:cellForRowAtIndexPath:": "@32@0:8@16@24",
+          "tableView:didSelectRowAtIndexPath:": "v32@0:8@16@24",
+          "tableView:numberOfRowsInSection:": "q32@0:8@16q24",
+          "tableView:titleForFooterInSection:": "@32@0:8@16q24",
+          "tableView:viewForFooterInSection:": "@32@0:8@16q24",
+          "tableView:viewForHeaderInSection:": "@32@0:8@16q24",
+          "tableView:willDisplayCell:forRowAtIndexPath:": "v40@0:8@16@24@32"
+        },
+        "ivars": {}
+      }
+    },
+    "FBSharedFramework": {
+      "IGActionSheetController": {
+        "class": {},
+        "instance": {
+          "initWithActions:": "@24@0:8@16",
+          "initWithActions:gnvContentMetadata:impressionTag:": "@40@0:8@16@24@32",
+          "initWithActions:impressionTag:": "@32@0:8@16@24",
+          "initWithHeader:actions:gnvContentMetadata:impressionTag:": "@48@0:8@16@24@32@40",
+          "initWithHeader:primaryText:secondaryText:actions:layoutSpec:impressionTag:": "@64@0:8@16@24@32@40@48@56"
+        },
+        "ivars": {}
+      },
+      "IGActionSheetControllerAction": {
+        "class": {},
+        "instance": {
+          "initWithTitle:subtitle:style:handler:accessibilityIdentifier:accessibilityLabel:": "@64@0:8@16@24q32@?40@48@56"
+        },
+        "ivars": {}
+      },
+      "IGDSMenu": {
+        "class": {},
+        "instance": {
+          "initWithMenuItems:": "@24@0:8@16",
+          "initWithMenuItems:edr:": "@28@0:8@16B24",
+          "initWithMenuItems:edr:headerLabelText:": "@36@0:8@16B24@28",
+          "initWithMenuItems:edr:headerLabelText:enableScrollToDismiss:": "@40@0:8@16B24@28B36",
+          "initWithMenuItemsWithoutUIWindow:edr:headerLabelText:": "@36@0:8@16B24@28"
+        },
+        "ivars": {}
+      },
+      "IGDSMenuItem": {
+        "class": {},
+        "instance": {
+          "initWithTitle:image:handler:": "@40@0:8@16@24@?32"
+        },
+        "ivars": {}
+      },
+      "IGVideo": {
+        "class": {},
+        "instance": {
+          "allVideoURLs": "@16@0:8",
+          "dashManifestData": "@16@0:8",
+          "mediaID": "@16@0:8",
+          "videoURLForCurrentNetworkConditions": "@16@0:8"
+        },
+        "ivars": {}
+      }
+    },
+    "Instagram": {
+      "IGFeedItemVideoView": {
+        "class": {},
+        "instance": {
+          "videoURLProvider": "@16@0:8"
+        },
+        "ivars": {
+          "_video": "@\"IGVideo\""
+        }
+      },
+      "IGSundialViewerCarouselCell": {
+        "class": {},
+        "instance": {
+          "carouselVideoCellDidStartPlaying:": "v24@0:8@16",
+          "currentPlaybackTime": "d16@0:8",
+          "layoutSubviews": "v16@0:8",
+          "mediaView": "@16@0:8",
+          "prepareForReuse": "v16@0:8",
+          "videoCell": "@16@0:8"
+        },
+        "ivars": {}
+      },
+      "IGSundialViewerVideoCell": {
+        "class": {},
+        "instance": {
+          "currentPlaybackTime": "d16@0:8",
+          "layoutSubviews": "v16@0:8",
+          "mediaPk": "@16@0:8",
+          "mediaView": "@16@0:8",
+          "playWithReason:": "v24@0:8q16",
+          "prepareForReuse": "v16@0:8",
+          "sundialVideoPlaybackViewDidLoadVideo:": "v24@0:8@16",
+          "sundialVideoPlaybackViewDidStartPlaying:": "v24@0:8@16",
+          "videoView": "@16@0:8"
+        },
+        "ivars": {}
+      },
+      "_TtC11IGVideoView11IGVideoView": {
+        "class": {},
+        "instance": {
+          "videoURLProvider": "@16@0:8"
+        },
+        "ivars": {}
+      },
+      "_TtC30IGSundialCommonUIVideoPlayback26IGSundialVideoPlaybackView": {
+        "class": {},
+        "instance": {
+          "videoURLProvider": "@16@0:8",
+          "videoViewIfAvailable": "@16@0:8"
+        },
+        "ivars": {}
+      },
+      "_TtC30IGSundialCommonUIVideoPlayback32IGSundialModernVideoPlaybackView": {
+        "class": {},
+        "instance": {
+          "currentPlaybackTime": "d16@0:8",
+          "mediaView": "@16@0:8",
+          "videoView": "@16@0:8",
+          "videoViewIfAvailable": "@16@0:8"
+        },
+        "ivars": {
+          "video": "",
+          "videoURL": ""
+        }
+      }
+    }
+  },
+  "ipa": {
+    "file": "Beegram.ipa",
+    "path": "C:\\Users\\User\\Downloads\\Beegram.ipa",
+    "sha256": "a2291460e5c272344adb5be9624541713eb7f32500866e5a4813e25030f79494",
+    "sha256_matches_pinned": true,
+    "size": 431788328
+  },
+  "load_commands": {
+    "beegram": {
+      "dylibs": [
+        "/Library/MobileSubstrate/DynamicLibraries/Beegram.dylib",
+        "/usr/lib/libobjc.A.dylib",
+        "/System/Library/Frameworks/Foundation.framework/Foundation",
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        "/System/Library/Frameworks/UIKit.framework/UIKit",
+        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+        "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",
+        "/System/Library/Frameworks/AVKit.framework/AVKit",
+        "/System/Library/Frameworks/Photos.framework/Photos",
+        "/System/Library/Frameworks/UserNotifications.framework/UserNotifications",
+        "/System/Library/Frameworks/Security.framework/Security",
+        "/System/Library/Frameworks/WebKit.framework/WebKit",
+        "/System/Library/Frameworks/CoreVideo.framework/CoreVideo",
+        "/System/Library/Frameworks/CoreMedia.framework/CoreMedia",
+        "/System/Library/Frameworks/CoreImage.framework/CoreImage",
+        "/System/Library/Frameworks/AuthenticationServices.framework/AuthenticationServices",
+        "/System/Library/Frameworks/Speech.framework/Speech",
+        "/System/Library/Frameworks/MediaPlayer.framework/MediaPlayer",
+        "/System/Library/Frameworks/CoreLocation.framework/CoreLocation",
+        "/System/Library/Frameworks/MapKit.framework/MapKit",
+        "/System/Library/Frameworks/Accelerate.framework/Accelerate",
+        "/System/Library/Frameworks/CFNetwork.framework/CFNetwork",
+        "/System/Library/Frameworks/Combine.framework/Combine",
+        "/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox",
+        "/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox",
+        "/System/Library/Frameworks/ActivityKit.framework/ActivityKit",
+        "/usr/lib/libz.1.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib",
+        "@rpath/CydiaSubstrate.framework/CydiaSubstrate",
+        "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+        "/System/Library/Frameworks/ImageIO.framework/ImageIO",
+        "/usr/lib/swift/libswiftCore.dylib",
+        "/usr/lib/swift/libswiftCoreFoundation.dylib",
+        "/usr/lib/swift/libswiftDarwin.dylib",
+        "/usr/lib/swift/libswiftDispatch.dylib",
+        "/usr/lib/swift/libswiftObjectiveC.dylib",
+        "/usr/lib/swift/libswiftos.dylib",
+        "@rpath/libswift_Concurrency.dylib",
+        "/usr/lib/swift/libswiftFoundation.dylib"
+      ],
+      "id": "/Library/MobileSubstrate/DynamicLibraries/Beegram.dylib",
+      "links_cydia_substrate": true,
+      "rpaths": [
+        "/usr/lib/swift",
+        "/usr/lib/libswift/stable",
+        "@executable_path/Frameworks",
+        "@loader_path/Frameworks"
+      ],
+      "undefined_symbol_count": 825,
+      "uses_MSHookMessageEx": true
+    },
+    "fb_shared_framework": {
+      "id": "@rpath/FBSharedFramework",
+      "size": 54590176
+    },
+    "main": {
+      "beegram_dylib_linked": true,
+      "cputype": 16777228,
+      "dylib_count": 154,
+      "filetype": 2,
+      "last_dylib": "@executable_path/Beegram.dylib",
+      "rpaths": [
+        "@executable_path/Frameworks"
+      ],
+      "size": 439003616
+    }
+  },
+  "schema": 1
+}

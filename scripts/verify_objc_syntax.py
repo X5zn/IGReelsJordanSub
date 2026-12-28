@@ -3,13 +3,13 @@
 Static verification suite for the standalone IGReelsJordanSub Objective-C modules.
 
 Checks:
-  1. All 8 expected .h/.m module pairs exist and are non-empty.
+  1. All 10 expected .h/.m module pairs exist and are non-empty.
   2. Balanced braces {}, parentheses (), and brackets [] across Objective-C code
      (ignoring strings, char literals, and comments).
   3. ARC hygiene (zero manual retain/release/autorelease calls).
   4. Strict nullability annotations (NS_ASSUME_NONNULL_BEGIN/END) in every header.
   5. Only standard iOS system frameworks imported (Foundation, UIKit, AVFoundation,
-     QuartzCore, CoreGraphics, os/lock.h).
+     QuartzCore, CoreGraphics, os/lock.h) plus Apple's objc/runtime.h for the bridge.
   6. Zero TODO/FIXME/placeholder stubs, zero NSLog spam, zero private UIAlertAction KVC,
      zero `__block os_unfair_lock`, and zero hardcoded API keys.
   7. Every local #import "..." resolves to an existing header inside src/.
@@ -34,6 +34,7 @@ EXPECTED_MODULES = [
     "IGRSUBSyncController",
     "IGRSUBSettingsViewController",
     "IGRSUBCoordinator",
+    "IGRSUBBridge",
 ]
 
 ALLOWED_SYS_IMPORTS = {
@@ -43,6 +44,8 @@ ALLOWED_SYS_IMPORTS = {
     "QuartzCore/QuartzCore.h",
     "CoreGraphics/CoreGraphics.h",
     "os/lock.h",
+    "objc/runtime.h",
+    "objc/message.h",
 }
 
 FORBIDDEN_PATTERNS = [
@@ -225,7 +228,7 @@ def main() -> int:
     print(f"PASS: Verified {len(actual_files)} Objective-C files ({len(EXPECTED_MODULES)} module pairs).")
     print("  - Balanced delimiters & @interface/@implementation/@end: OK")
     print("  - Strict nullability headers: OK")
-    print("  - System frameworks only (Foundation, UIKit, AVFoundation, QuartzCore, CoreGraphics, os/lock.h): OK")
+    print("  - System frameworks only (Foundation, UIKit, AVFoundation, QuartzCore, CoreGraphics, os/lock.h, objc/runtime.h): OK")
     print("  - ARC hygiene, zero TODO/NSLog/private KVC/hardcoded keys: OK")
     return 0
 

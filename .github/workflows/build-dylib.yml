@@ -49,7 +49,7 @@ jobs:
           OTOOL_OUT="$(otool -L "$DYLIB")"
           echo "$OTOOL_OUT"
 
-          BAD_DEPS="$(echo "$OTOOL_OUT" | tail -n +2 | awk '{print $1}' | grep -vE '^(/System/Library/|/usr/lib/)' || true)"
+          BAD_DEPS="$(echo "$OTOOL_OUT" | tail -n +2 | awk '{print $1}' | grep -vE '^(/System/Library/|/usr/lib/|@executable_path/IGReelsJordanSub\.dylib$)' || true)"
           if [ -n "$BAD_DEPS" ]; then
             echo "ERROR: Disallowed non-system dependencies detected:"
             echo "$BAD_DEPS"

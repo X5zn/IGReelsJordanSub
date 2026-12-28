@@ -208,7 +208,7 @@ def code_signature_info(buf_bytes: bytes) -> dict:
         if bmagic == 0xFADE0C02 and blen >= 44:
             (ver, flags, hash_off, ident_off, n_special, n_code, code_limit,
              hash_size, hash_type, _platform, page_size) = struct.unpack_from(
-                ">IIIIIIIBBBBI", buf_bytes, boff + 8
+                ">IIIIIIIBBBB", buf_bytes, boff + 8
             )
             ident = buf_bytes[boff + ident_off:boff + blen].split(b"\x00", 1)[0].decode("utf-8", "replace")
             cds.append(
@@ -225,7 +225,13 @@ def code_signature_info(buf_bytes: bytes) -> dict:
                 }
             )
         elif btype == 0x10000:
-            has_cms = True
+            # Ad-hoc signatures carry an empty CMS BlobWrapper (magic 0xfade0b01,
+            # length 8); a non-empty payload means a real CMS signature is present.
+            if bmagic == 0xFADE0B01 and blen == 8:
+                info["cmsBlob"] = "empty-adhoc"
+            else:
+                has_cms = True
+                info["cmsBlob"] = f"present({blen} bytes)"
     info["codeDirectories"] = cds
     info["hasCMS"] = has_cms
     return info
@@ -446,13 +452,20 @@ def audit(ipa_path: pathlib.Path, dylib_path: pathlib.Path, output_path: pathlib
         check(len(set(out_names)) == len(out_names), "duplicate entries in output IPA")
         passed(f"entry list/order preserved ({len(in_infos)} original + 1 injected = {len(out_infos)})")
 
-        # Every original entry must keep CRC/size/method/metadata.
+        # Every untouched original entry must keep CRC/size/method/metadata; the
+        # main executable keeps its size/method but its CRC changes with the patch.
+        changed_crc = []
         for a, b in zip(in_infos, [i for i in out_infos if i.filename != NEW_DYLIB_MEMBER]):
             check(a.filename == b.filename, f"name order mismatch: {a.filename} vs {b.filename}")
-            check(a.CRC == b.CRC, f"CRC mismatch for {a.filename}: {a.CRC:#x} vs {b.CRC:#x}")
             check(a.file_size == b.file_size, f"size mismatch for {a.filename}")
             check(a.compress_type == b.compress_type, f"compression mismatch for {a.filename}")
-        passed(f"all {len(in_infos)} original entries keep identical CRC-32, size and compression method")
+            if a.filename == MAIN_MEMBER:
+                check(a.CRC != b.CRC, "main executable CRC did not change after patch")
+                changed_crc.append(a.filename)
+            else:
+                check(a.CRC == b.CRC, f"CRC mismatch for {a.filename}: {a.CRC:#x} vs {b.CRC:#x}")
+        passed(f"all {len(in_infos) - len(changed_crc)} untouched original entries keep identical CRC-32 "
+               f"(only {', '.join(changed_crc)} patched); all {len(in_infos)} keep size and compression method")
 
         # Byte-identical key untouched entries.
         untouched_members = [INFO_MEMBER, BEEGRAM_DYLIB_MEMBER, BEEGRAM_NSE_MEMBER, SUBSTRATE_MEMBER]

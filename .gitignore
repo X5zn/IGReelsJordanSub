@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.ipa
+.DS_Store
+*.m4a
+*.aac
+*.mp3
+.env
+.env.local
+.env.*
+preview/.cache/

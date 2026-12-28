@@ -1,0 +1,105 @@
+name: Build & Release ARM64 Dylib
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-dylib:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Objective-C static verification
+        run: python3 scripts/verify_objc_syntax.py
+
+      - name: Show auto-discovered sources
+        run: make list-sources
+
+      - name: Build arm64 IGReelsJordanSub.dylib
+        run: make dylib
+
+      - name: Verify Mach-O arm64 binary & system-only dependencies
+        run: |
+          set -euo pipefail
+          DYLIB="build/IGReelsJordanSub.dylib"
+          test -f "$DYLIB"
+
+          echo "=== file ==="
+          FILE_OUT="$(file "$DYLIB")"
+          echo "$FILE_OUT"
+          echo "$FILE_OUT" | grep -q "Mach-O 64-bit dynamically linked shared library arm64"
+
+          echo "=== otool -L ==="
+          OTOOL_OUT="$(otool -L "$DYLIB")"
+          echo "$OTOOL_OUT"
+
+          BAD_DEPS="$(echo "$OTOOL_OUT" | tail -n +2 | awk '{print $1}' | grep -vE '^(/System/Library/|/usr/lib/|@rpath/IGReelsJordanSub\.dylib$)' || true)"
+          if [ -n "$BAD_DEPS" ]; then
+            echo "ERROR: Disallowed non-system dependencies detected:"
+            echo "$BAD_DEPS"
+            exit 1
+          fi
+
+          echo "=== ad-hoc codesign ==="
+          codesign --force --sign - "$DYLIB"
+          codesign --verify --verbose=2 "$DYLIB"
+
+          echo "=== size & sha256 ==="
+          BYTES="$(wc -c < "$DYLIB" | tr -d ' ')"
+          KB="$(awk "BEGIN {printf \"%.1f\", $BYTES/1024}")"
+          SHA256="$(shasum -a 256 "$DYLIB" | awk '{print $1}')"
+          echo "SIZE_KB=$KB ($BYTES bytes)"
+          echo "SHA256=$SHA256"
+
+          {
+            echo "### IGReelsJordanSub.dylib (arm64)"
+            echo "- **Size:** ${KB} KB (${BYTES} bytes)"
+            echo "- **SHA-256:** \`${SHA256}\`"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo ""
+            echo "#### \`file\`"
+            echo '```text'
+            echo "$FILE_OUT"
+            echo '```'
+            echo ""
+            echo "#### \`otool -L\`"
+            echo '```text'
+            echo "$OTOOL_OUT"
+            echo '```'
+          } > build/RELEASE_NOTES.md
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IGReelsJordanSub-arm64-dylib
+          path: build/IGReelsJordanSub.dylib
+          retention-days: 30
+
+      - name: Update floating latest tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -fa latest -m "Latest verified arm64 dylib build"
+          git push origin refs/tags/latest --force
+
+      - name: Publish/update latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "IGReelsJordanSub (arm64 dylib — latest)"
+          body_path: build/RELEASE_NOTES.md
+          prerelease: false
+          make_latest: "true"
+          files: build/IGReelsJordanSub.dylib
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

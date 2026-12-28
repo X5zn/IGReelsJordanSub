@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGReelsJordanSub v3.0 — Real-Time SSE Streaming Lab (430×932)</title>
+  <style>
+    :root {
+      --studio-bg: #0c0e13;
+      --studio-panel: #151821;
+      --studio-panel-2: #1a1e29;
+      --studio-border: rgba(255, 255, 255, 0.085);
+      --studio-text: #f2f4f8;
+      --studio-muted: #939bad;
+      --accent: #0a84ff;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+      --phone-w: 430px;
+      --phone-h: 932px;
+      --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Arabic", "Geeza Pro", "Segoe UI", Tahoma, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1100px 560px at 12% 0%, rgba(10, 132, 255, 0.09), transparent 60%),
+        radial-gradient(880px 500px at 88% 100%, rgba(48, 209, 88, 0.055), transparent 60%),
+        var(--studio-bg);
+      color: var(--studio-text);
+      font-family: var(--ios-font);
+      padding: 16px 18px 46px;
+    }
+
+    .studio-header {
+      max-width: 1540px;
+      margin: 0 auto 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 18px;
+      background: var(--studio-panel);
+      border: 1px solid var(--studio-border);
+      border-radius: 16px;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 3px; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 650; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .brand p { margin: 0; font-size: 12px; color: var(--studio-muted); }
+
+    .server-badge {
+      font-size: 10.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255, 159, 10, 0.14); color: var(--amber); border: 1px solid rgba(255, 159, 10, 0.25);
+    }
+    .server-badge.online {
+      background: rgba(48, 209, 88, 0.14); color: var(--green); border-color: rgba(48, 209, 88, 0.28);
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .pill-btn {
+      appearance: none; border: 1px solid var(--studio-border); background: rgba(255, 255, 255, 0.05);
+      color: var(--studio-text); font-family: var(--ios-font); font-size: 12px; font-weight: 520;
+      padding: 7px 12px; border-radius: 999px; cursor: pointer; transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.11); }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill-btn.active, .pill-btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .pill-btn.primary:hover { background: #2692ff; }
+
+    .seg-group {
+      display: inline-flex; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--studio-border); border-radius: 999px; padding: 2px; gap: 2px;
+    }
+    .seg-group button {
+      appearance: none; border: 0; background: transparent; color: var(--studio-muted);
+      font-family: var(--ios-font); font-size: 11.5px; font-weight: 550; padding: 5px 10px;
+      border-radius: 999px; cursor: pointer;
+    }
+    .seg-group button.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    .stage {
+      max-width: 1540px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      justify-content: center; gap: 22px; align-items: flex-start;
+    }
+
+    /* ================== LAB PANEL ================== */
+    .lab-panel {
+      width: 356px; background: var(--studio-panel); border: 1px solid var(--studio-border);
+      border-radius: 18px; padding: 15px; display: flex; flex-direction: column; gap: 13px;
+    }
+
+    .lab-section-title {
+      font-size: 11px; font-weight: 650; letter-spacing: 0.055em; text-transform: uppercase;
+      color: var(--studio-muted); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .dropzone {
+      border: 1.5px dashed rgba(255, 255, 255, 0.2); background: var(--studio-panel-2);
+      border-radius: 14px; padding: 16px 12px; text-align: center; cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(10, 132, 255, 0.09); }
+    .dropzone input[type="file"] { display: none; }
+    .dropzone-icon { font-size: 21px; margin-bottom: 4px; }
+    .dropzone-title { font-size: 13px; font-weight: 600; color: var(--studio-text); }
+    .dropzone-sub { font-size: 11px; color: var(--studio-muted); margin-top: 2px; }
+    .file-meta {
+      margin-top: 7px; font-size: 11px; font-family: var(--mono); color: #a9d1ff;
+      background: rgba(10, 132, 255, 0.12); padding: 4px 8px; border-radius: 7px; word-break: break-all; display: none;
+    }
+    .file-meta.visible { display: block; }
+
+    .lab-select {
+      width: 100%; background: var(--studio-panel-2); color: var(--studio-text);
+      border: 1px solid var(--studio-border); border-radius: 10px; padding: 8px 10px;
+      font-family: var(--mono); font-size: 11.5px; outline: none; cursor: pointer;
+    }
+
+    .lab-btn-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .check-row {
+      display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--studio-muted);
+      cursor: pointer; user-select: none; margin-top: -4px;
+    }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+
+    .stream-bar {
+      display: none; align-items: center; gap: 8px; font-size: 11px; font-family: var(--mono);
+      color: var(--green); background: rgba(48, 209, 88, 0.12); border: 1px solid rgba(48, 209, 88, 0.25);
+      border-radius: 8px; padding: 5px 10px;
+    }
+    .stream-bar.visible { display: flex; }
+    .stream-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      animation: dotPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes dotPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+    .lab-error {
+      display: none; font-size: 11.5px; line-height: 1.45; color: #ffb4af;
+      background: rgba(255, 69, 58, 0.13); border: 1px solid rgba(255, 69, 58, 0.28);
+      border-radius: 10px; padding: 9px 11px; white-space: pre-line; word-break: break-word;
+    }
+    .lab-error.visible { display: block; }
+
+    .lab-notice {
+      font-size: 11px; line-height: 1.45; color: var(--studio-muted);
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--studio-border);
+      border-radius: 10px; padding: 8px 10px;
+    }
+    .lab-notice code { font-family: var(--mono); color: #dce3f0; font-size: 10.5px; }
+
+    .telemetry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .metric-card {
+      background: var(--studio-panel-2); border: 1px solid var(--studio-border);
+      border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .metric-card.span2 { grid-column: span 2; }
+    .metric-label { font-size: 10px; color: var(--studio-muted); font-weight: 550; }
+    .metric-value { font-size: 13px; font-weight: 650; font-family: var(--mono); color: var(--studio-text); }
+    .metric-value.hero { font-size: 15px; color: var(--green); }
+    .metric-value.ok { color: var(--green); }
+    .metric-value.warn { color: var(--amber); }
+    .metric-value.err { color: var(--red); }
+
+    .cue-list { max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+    .cue-list::-webkit-scrollbar { width: 4px; }
+    .cue-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+
+    .cue-item {
+      background: var(--studio-panel-2); border: 1px solid var(--studio-border);
+      border-radius: 10px; padding: 8px 10px; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .cue-item:hover { border-color: rgba(255, 255, 255, 0.22); }
+    .cue-item.active { border-color: var(--accent); background: rgba(10, 132, 255, 0.13); }
+    .cue-ts { font-family: var(--mono); font-size: 10.2px; color: var(--studio-muted); margin-bottom: 3px; display: flex; justify-content: space-between; }
+    .cue-arr { color: var(--green); }
+    .cue-text { direction: rtl; text-align: right; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: #fff; white-space: pre-line; }
+    .cue-empty {
+      font-size: 11.5px; color: var(--studio-muted); text-align: center; padding: 14px 10px;
+      background: var(--studio-panel-2); border-radius: 10px; border: 1px dashed var(--studio-border);
+    }
+
+    /* ================== PHONES ================== */
+    .phone-column { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone-label { font-size: 12px; color: var(--studio-muted); font-weight: 550; display: flex; align-items: center; gap: 7px; }
+    .phone-label code { background: rgba(255, 255, 255, 0.06); padding: 2px 7px; border-radius: 6px; color: #cfd5e2; font-size: 11px; }
+
+    .phone-bezel {
+      padding: 10px; border-radius: 58px; background: linear-gradient(145deg, #2b2f38, #121419);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+    }
+    .phone-screen {
+      position: relative; width: var(--phone-w); height: var(--phone-h);
+      border-radius: 48px; overflow: hidden; background: #000; user-select: none;
+    }
+
+    .status-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 30px 0; font-size: 15px; font-weight: 600; pointer-events: none;
+    }
+    .status-bar.light-ink { color: #fff; }
+    .status-bar.dark-ink { color: #000; }
+    .dynamic-island {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 45; pointer-events: none;
+    }
+    .status-icons { display: flex; align-items: center; gap: 6px; }
+    .home-indicator {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      width: 138px; height: 5px; border-radius: 3px; z-index: 60; pointer-events: none;
+    }
+    .home-indicator.light-bar { background: rgba(255, 255, 255, 0.9); }
+    .home-indicator.dark-bar { background: rgba(0, 0, 0, 0.85); }
+
+    /* Reels Viewport */
+    .reels-screen {
+      position: relative; width: 100%; height: 100%;
+      background:
+        radial-gradient(600px 420px at 65% 26%, rgba(255, 166, 92, 0.24), transparent 62%),
+        radial-gradient(520px 560px at 25% 58%, rgba(44, 96, 178, 0.30), transparent 65%),
+        linear-gradient(180deg, #1b2230 0%, #241d29 48%, #0d0f13 100%);
+      overflow: hidden;
+    }
+    .scene-backdrop { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    .real-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 2; display: none; cursor: pointer; }
+    .real-video.visible { display: block; }
+    .real-audio-hidden { display: none; }
+    .audio-mode-chip {
+      position: absolute; top: 104px; left: 50%; transform: translateX(-50%); z-index: 16;
+      font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.86); background: rgba(12,12,14,0.6);
+      border: 0.5px solid rgba(255,255,255,0.14); padding: 5px 12px; border-radius: 999px;
+      display: none; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .audio-mode-chip.visible { display: block; }
+
+    .pause-flash {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.92);
+      width: 68px; height: 68px; border-radius: 50%; background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; color: #fff; opacity: 0; pointer-events: none; z-index: 22;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .pause-flash.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    .scene-scrim-top { position: absolute; top: 0; left: 0; right: 0; height: 130px; background: linear-gradient(180deg, rgba(0, 0, 0, 0.44), transparent); pointer-events: none; z-index: 5; }
+    .scene-scrim-bottom { position: absolute; bottom: 0; left: 0; right: 0; height: 290px; background: linear-gradient(0deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.30) 55%, transparent 100%); pointer-events: none; z-index: 5; }
+
+    .reels-top-bar {
+      position: absolute; top: 58px; left: 18px; right: 18px; z-index: 12;
+      display: flex; justify-content: space-between; align-items: center; color: #fff; pointer-events: none;
+    }
+    .reels-top-bar span { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+
+    .safe-guide {
+      position: absolute; left: 16px; right: 16px; border: 1.5px dashed rgba(48, 209, 88, 0.65);
+      background: rgba(48, 209, 88, 0.06); border-radius: 12px; z-index: 14; pointer-events: none; display: none;
+    }
+    .safe-guide.visible { display: block; }
+    .safe-guide-tag { position: absolute; top: 6px; left: 8px; font-size: 10px; font-weight: 650; color: #30d158; background: rgba(0, 0, 0, 0.6); padding: 2px 6px; border-radius: 4px; }
+
+    .reels-bottom-meta { position: absolute; left: 16px; right: 78px; bottom: 42px; z-index: 15; color: #fff; pointer-events: none; }
+    .author-row { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #ef4444); border: 1.5px solid rgba(255, 255, 255, 0.75); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+    .author-handle { font-size: 14px; font-weight: 650; }
+    .follow-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.6); }
+    .reel-desc { font-size: 13.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.94); margin-bottom: 8px; }
+    .audio-marquee { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, 0.85); }
+
+    .reels-actions { position: absolute; right: 12px; bottom: 42px; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 18px; color: #fff; pointer-events: none; }
+    .action-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 550; }
+
+    .reel-progress-track { position: absolute; left: 0; right: 0; bottom: 24px; height: 2.5px; background: rgba(255, 255, 255, 0.22); z-index: 18; pointer-events: none; }
+    .reel-progress-fill { height: 100%; width: 0%; background: rgba(255, 255, 255, 0.92); transition: width 0.08s linear; }
+
+    /* IGRSUBCaptionView */
+    .caption-anchor { position: absolute; left: 0; right: 0; bottom: 168px; display: flex; justify-content: center; z-index: 25; pointer-events: none; touch-action: none; }
+    .caption-pill {
+      pointer-events: auto; cursor: grab; direction: rtl; text-align: center; max-width: 340px;
+      background: rgba(12, 12, 14, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      border-radius: 10px; border: 0.5px solid rgba(255, 255, 255, 0.08); padding: 7px 13px;
+      color: #FFFFFF; font-family: var(--ios-font); font-weight: 600; font-size: 17.5px; line-height: 20.5px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      transition: opacity 0.14s ease, transform 0.14s ease, border-color 0.14s ease;
+    }
+    .caption-pill:active, .caption-pill.dragging { cursor: grabbing; border-color: rgba(255, 255, 255, 0.28); transform: scale(1.015); }
+    .caption-pill.fading { opacity: 0; }
+    .caption-pill.hidden { opacity: 0; pointer-events: none; transform: scale(0.96); }
+    .caption-pill.loading {
+      font-size: 11px; line-height: 14px; font-weight: 500; padding: 4px 10px; border-radius: 8px;
+      background: rgba(12, 12, 14, 0.45); color: rgba(255, 255, 255, 0.85);
+      animation: subtlePulse 1.3s ease-in-out infinite;
+    }
+    @keyframes subtlePulse { 0%, 100% { opacity: 0.44; } 50% { opacity: 0.82; } }
+
+    .drag-badge {
+      position: absolute; top: -26px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600;
+      color: #fff; background: rgba(0, 0, 0, 0.72); border: 0.5px solid rgba(255, 255, 255, 0.18);
+      padding: 2px 8px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity 0.14s ease; white-space: nowrap;
+    }
+    .caption-anchor.show-offset .drag-badge { opacity: 1; }
+
+    /* Native Action Sheet */
+    .sheet-backdrop {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.38); z-index: 50;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 0 10px 30px; gap: 8px;
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+    .action-sheet-group {
+      border-radius: 14px; overflow: hidden; background: rgba(34, 34, 38, 0.88);
+      -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+      transform: translateY(20px); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sheet-backdrop.open .action-sheet-group { transform: translateY(0); }
+    .action-sheet-header { padding: 13px 16px; text-align: center; font-size: 12.5px; color: rgba(235, 235, 245, 0.6); border-bottom: 0.5px solid rgba(255, 255, 255, 0.12); direction: rtl; }
+    .action-sheet-btn {
+      appearance: none; width: 100%; border: 0; background: transparent; color: #0a84ff;
+      font-family: var(--ios-font); font-size: 17px; padding: 16px; text-align: center;
+      cursor: pointer; border-bottom: 0.5px solid rgba(255, 255, 255, 0.12); direction: rtl;
+    }
+    .action-sheet-btn:last-child { border-bottom: 0; }
+    .action-sheet-btn:hover { background: rgba(255, 255, 255, 0.06); }
+    .action-sheet-btn.cancel { font-weight: 600; }
+
+    .reel-controls {
+      width: var(--phone-w); background: var(--studio-panel); border: 1px solid var(--studio-border);
+      border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; }
+    .scrub-row { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--studio-muted); font-variant-numeric: tabular-nums; }
+    .scrub-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    /* Settings Screen */
+    .settings-screen { position: relative; width: 100%; height: 100%; direction: rtl; display: flex; flex-direction: column; transition: background 0.2s ease, color 0.2s ease; }
+    .settings-screen.theme-dark {
+      --grouped-bg: #000000; --cell-bg: #1c1c1e; --cell-sep: rgba(84, 84, 88, 0.65);
+      --label: #ffffff; --secondary: rgba(235, 235, 245, 0.6); --nav-bg: rgba(22, 22, 24, 0.88);
+      --seg-bg: rgba(118, 118, 128, 0.24); --seg-active: #636366; --input-bg: #2c2c2e;
+    }
+    .settings-screen.theme-light {
+      --grouped-bg: #f2f2f7; --cell-bg: #ffffff; --cell-sep: rgba(60, 60, 67, 0.22);
+      --label: #000000; --secondary: rgba(60, 60, 67, 0.62); --nav-bg: rgba(249, 249, 251, 0.9);
+      --seg-bg: rgba(118, 118, 128, 0.14); --seg-active: #ffffff; --input-bg: #f2f2f7;
+    }
+    .settings-screen { background: var(--grouped-bg); color: var(--label); }
+
+    .ios-nav {
+      padding-top: 56px; height: 102px; background: var(--nav-bg);
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+      border-bottom: 0.5px solid var(--cell-sep); display: flex; align-items: center;
+      justify-content: space-between; padding-left: 16px; padding-right: 16px; flex-shrink: 0;
+    }
+    .ios-nav-title { font-size: 16.5px; font-weight: 650; color: var(--label); }
+    .ios-nav-btn { font-size: 16.5px; font-weight: 600; color: var(--accent); background: transparent; border: 0; cursor: pointer; font-family: var(--ios-font); padding: 4px 2px; }
+    .ios-nav-spacer { width: 34px; }
+
+    .settings-scroll { flex: 1; overflow-y: auto; padding: 14px 16px 38px; display: flex; flex-direction: column; gap: 16px; }
+    .settings-scroll::-webkit-scrollbar { width: 0; }
+
+    .preview-banner {
+      position: relative; height: 120px; border-radius: 14px; overflow: hidden;
+      background:
+        radial-gradient(280px 140px at 78% 20%, rgba(255, 166, 92, 0.3), transparent 70%),
+        radial-gradient(240px 150px at 20% 80%, rgba(10, 132, 255, 0.28), transparent 70%),
+        linear-gradient(135deg, #1b2230, #121216);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .preview-banner-label { position: absolute; top: 9px; right: 11px; font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.7); background: rgba(0, 0, 0, 0.38); padding: 2px 7px; border-radius: 6px; }
+    .preview-banner-pill {
+      direction: rtl; text-align: center; max-width: 340px; background: rgba(12, 12, 14, 0.62);
+      border-radius: 10px; border: 0.5px solid rgba(255, 255, 255, 0.08); padding: 7px 13px; color: #fff;
+      font-weight: 600; font-size: 17.5px; line-height: 20.5px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .section-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .section-title { font-size: 12px; font-weight: 500; color: var(--secondary); padding: 0 14px; display: flex; justify-content: space-between; align-items: center; }
+    .section-footer { font-size: 11.2px; line-height: 1.45; color: var(--secondary); padding: 0 14px; }
+    .ios-group { background: var(--cell-bg); border-radius: 12px; overflow: hidden; }
+    .ios-row { min-height: 44px; padding: 10px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 0.5px solid var(--cell-sep); font-size: 14.5px; }
+    .ios-row:last-child { border-bottom: 0; }
+    .ios-row-label { color: var(--label); font-size: 14.5px; }
+    .ios-row-sub { color: var(--secondary); font-size: 12.5px; }
+
+    .ios-switch {
+      position: relative; width: 51px; height: 31px; border-radius: 16px;
+      background: rgba(120, 120, 128, 0.32); cursor: pointer; flex-shrink: 0;
+      transition: background 0.2s ease; border: 0; padding: 0;
+    }
+    .ios-switch::after {
+      content: ""; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px;
+      border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22); transition: transform 0.2s ease;
+    }
+    .ios-switch.on { background: var(--green); }
+    .ios-switch.on::after { transform: translateX(-20px); }
+
+    .key-textarea {
+      width: 100%; min-height: 68px; max-height: 120px; resize: vertical;
+      direction: ltr; text-align: left; border: 0; outline: none;
+      background: var(--input-bg); color: var(--label); font-family: var(--mono);
+      font-size: 11.5px; line-height: 1.45; padding: 9px 11px; border-radius: 8px;
+    }
+    .key-pool-meta { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11px; color: var(--secondary); }
+    .key-count-badge { color: var(--green); font-weight: 600; }
+
+    .test-btn { border: 0; background: transparent; color: var(--accent); font-family: var(--ios-font); font-size: 14.5px; font-weight: 500; padding: 0; cursor: pointer; }
+    .status-pill { direction: ltr; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; max-width: 215px; overflow: hidden; text-overflow: ellipsis; }
+    .status-pill.idle { background: rgba(142, 142, 147, 0.16); color: var(--secondary); }
+    .status-pill.ok { background: rgba(48, 209, 88, 0.16); color: #30d158; }
+    .status-pill.testing { background: rgba(10, 132, 255, 0.16); color: #0a84ff; }
+    .status-pill.err { background: rgba(255, 69, 58, 0.16); color: #ff453a; }
+
+    .ios-seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; background: var(--seg-bg); border-radius: 9px; padding: 2px; gap: 2px; }
+    .ios-seg button { border: 0; background: transparent; color: var(--label); font-family: var(--ios-font); font-size: 13px; font-weight: 550; padding: 6px 4px; border-radius: 7px; cursor: pointer; }
+    .ios-seg button.active { background: var(--seg-active); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+
+    .ios-action-btn { width: 100%; border: 0; background: transparent; color: var(--accent); font-family: var(--ios-font); font-size: 14.5px; text-align: right; padding: 0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .ios-action-btn.danger { color: var(--red); }
+
+    .diag-box {
+      direction: ltr; text-align: left; background: rgba(0, 0, 0, 0.45); color: #b7f5c5;
+      font-family: var(--mono); font-size: 10.2px; line-height: 1.48; padding: 9px 11px;
+      white-space: pre-wrap; border-radius: 8px; width: 100%; max-height: 140px; overflow-y: auto;
+    }
+    .settings-screen.theme-light .diag-box { background: #1c1c1e; }
+
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: rgba(24, 26, 34, 0.96); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff; font-size: 12.5px; font-weight: 550; padding: 9px 16px; border-radius: 999px;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden-col { display: none; }
+  </style>
+</head>
+<body>
+  <header class="studio-header">
+    <div class="brand">
+      <h1>
+        <span>IGReelsJordanSub v3.0 — Real-Time SSE Streaming Lab</span>
+        <span class="server-badge" id="serverBadge">Static Demo Mode</span>
+      </h1>
+      <p>Progressive NDJSON streaming • Persistent IPv4 Keep-Alive • 24 kbps mono AAC • Multi-Key QuotaPool • SHA-256 Disk Cache</p>
+    </div>
+    <div class="toolbar">
+      <div class="seg-group" id="viewModeGroup">
+        <button data-mode="all" class="active">Lab + Both</button>
+        <button data-mode="reels">Lab + Reels</button>
+        <button data-mode="settings">Settings Only</button>
+      </div>
+      <div class="seg-group" id="globalThemeGroup">
+        <button data-theme="dark" class="active">Dark Settings</button>
+        <button data-theme="light">Light Settings</button>
+      </div>
+      <button class="pill-btn" id="toggleSafeGuide">Safe Chrome Bounds</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ==================== LEFT: STREAMING LAB PANEL ==================== -->
+    <aside class="lab-panel" id="labPanel">
+      <div>
+        <div class="lab-section-title">
+          <span>1. Real Media Input</span>
+          <span id="sourceModeTag" style="color:var(--accent);">DEMO</span>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept="video/*,audio/*,.mp4,.mov,.webm,.m4a,.aac,.mp3" />
+          <div class="dropzone-icon">🎬</div>
+          <div class="dropzone-title">Drop short video or click to pick</div>
+          <div class="dropzone-sub">.mp4 • .mov • .webm • .m4a (24 kbps mono, ≤90s)</div>
+          <div class="file-meta" id="fileMeta"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="lab-section-title">
+          <span>2. Gemini Model &amp; Pool</span>
+          <div style="display:flex; gap:5px;">
+            <button class="pill-btn" id="probeModelsBtn" style="padding:2px 8px; font-size:10px; border-color:rgba(48,209,88,0.4); color:#30d158;">⚡ Auto-Pick Fastest</button>
+            <button class="pill-btn" id="refreshModelsBtn" style="padding:2px 8px; font-size:10px;">↻ Discover</button>
+          </div>
+        </div>
+        <select class="lab-select" id="modelSelect">
+          <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (recommended — stable)</option>
+          <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
+          <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview</option>
+          <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+          <option value="__custom__">Custom model ID…</option>
+        </select>
+        <input type="text" class="lab-select" id="customModelInput" placeholder="e.g. gemini-3.5-flash-lite" style="display:none; margin-top:6px;" autocomplete="off" />
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px; font-size:10.5px; color:var(--studio-muted);">
+          <span id="endpointBadge" style="font-family:var(--mono); color:#a9d1ff;">AI Studio • Keep-Alive</span>
+          <span id="catalogSourceLabel">presets</span>
+        </div>
+      </div>
+
+      <div class="lab-btn-row">
+        <button class="pill-btn primary" id="translateBtn" disabled>Stream Translate</button>
+        <button class="pill-btn" id="clearVideoBtn" disabled>Demo</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="bypassCacheCheck" />
+        <span>Force Re-translate (Bypass Disk Cache)</span>
+      </label>
+
+      <div class="stream-bar" id="streamBar">
+        <span class="stream-dot"></span>
+        <span id="streamBarText">Streaming NDJSON cues…</span>
+      </div>
+
+      <div class="lab-error" id="labError"></div>
+      <div class="lab-notice" id="labNotice">
+        Start locally with <code>python preview\live_server.py --port 8766</code> to enable live SSE streaming, multi-key rotation, and disk caching.
+      </div>
+
+      <div>
+        <div class="lab-section-title">
+          <span>3. Streaming Telemetry</span>
+          <span id="telemetryState" style="font-family:var(--mono); font-size:10px;">IDLE</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="metric-card">
+            <span class="metric-label">TTFC (First Cue)</span>
+            <span class="metric-value hero" id="metricTTFC">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Total Stream</span>
+            <span class="metric-value" id="metricTotalMs">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Audio (24k AAC)</span>
+            <span class="metric-value" id="metricAudioKB">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">ffmpeg Extract</span>
+            <span class="metric-value" id="metricFfmpegMs">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Cache Status</span>
+            <span class="metric-value" id="metricCache">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Thought Tokens</span>
+            <span class="metric-value" id="metricThoughts">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Detected Lang</span>
+            <span class="metric-value" id="metricLang">—</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Skip Status</span>
+            <span class="metric-value" id="metricSkip">—</span>
+          </div>
+          <div class="metric-card span2">
+            <span class="metric-label">Quota Pool Status</span>
+            <span class="metric-value ok" id="metricPool" style="font-size:11.5px;">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="lab-section-title">
+          <span>4. Live Cue Timeline (Click to Seek)</span>
+          <span id="cueCountTag" style="font-family:var(--mono); font-size:10px;">5 cues</span>
+        </div>
+        <div class="cue-list" id="cueList"></div>
+      </div>
+    </aside>
+
+    <!-- ==================== PHONE 1: REELS + CAPTION VIEW ==================== -->
+    <section class="phone-column" id="reelsColumn">
+      <div class="phone-label">
+        <span>Active Short-Video Player</span>
+        <code>IGRSUBCaptionView</code>
+        <code>430×932</code>
+      </div>
+
+      <div class="phone-bezel">
+        <div class="phone-screen">
+          <div class="dynamic-island"></div>
+          <div class="status-bar light-ink">
+            <span>9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><path d="M7.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4.1 6.2a4.8 4.8 0 016.8 0l-1.1 1.1a3.2 3.2 0 00-4.6 0L4.1 6.2zm-3-3a9 9 0 0112.8 0l-1.1 1.1a7.4 7.4 0 00-10.6 0L1.1 3.2z"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.6" y="0.6" width="20.3" height="10.8" rx="3" stroke="currentColor" stroke-opacity="0.5"/><rect x="2.2" y="2.2" width="16.5" height="7.6" rx="1.6" fill="currentColor"/><path d="M22.2 4v4a1.7 1.7 0 000-4z" fill="currentColor" fill-opacity="0.5"/></svg>
+            </div>
+          </div>
+
+          <div class="reels-screen" id="reelsFrame">
+            <svg class="scene-backdrop" id="demoBackdrop" viewBox="0 0 430 932" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <radialGradient id="keyLight" cx="68%" cy="32%" r="52%">
+                  <stop offset="0%" stop-color="#ffb870" stop-opacity="0.32" />
+                  <stop offset="100%" stop-color="#ffb870" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="deskGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#22252e" />
+                  <stop offset="100%" stop-color="#0f1014" />
+                </linearGradient>
+              </defs>
+              <rect width="430" height="932" fill="url(#keyLight)" />
+              <circle cx="310" cy="245" r="78" fill="#ffe1bd" fill-opacity="0.06" />
+              <rect x="65" y="185" width="300" height="390" rx="28" fill="#ffffff" fill-opacity="0.025" stroke="#ffffff" stroke-opacity="0.05" />
+              <circle cx="215" cy="340" r="66" fill="#13161f" fill-opacity="0.55" />
+              <path d="M115 620 C115 470 315 470 315 620 L315 932 L115 932 Z" fill="#12151d" fill-opacity="0.72" />
+              <rect x="0" y="700" width="430" height="232" fill="url(#deskGrad)" fill-opacity="0.4" />
+              <rect x="195" y="455" width="40" height="84" rx="20" fill="#1f232c" stroke="#4c5261" stroke-opacity="0.45" />
+            </svg>
+
+            <video class="real-video" id="realVideo" playsinline loop preload="metadata"></video>
+            <audio class="real-audio-hidden" id="realAudio" loop preload="metadata"></audio>
+            <div class="audio-mode-chip" id="audioModeChip"></div>
+
+            <div class="pause-flash" id="pauseFlash">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </div>
+
+            <div class="scene-scrim-top"></div>
+            <div class="scene-scrim-bottom"></div>
+
+            <div class="reels-top-bar">
+              <span>Reels</span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+
+            <div class="safe-guide" id="topSafeGuide" style="top: 54px; height: 64px;"><span class="safe-guide-tag">Top Safe Zone (64pt below status bar)</span></div>
+            <div class="safe-guide" id="bottomSafeGuide" style="bottom: 24px; height: 140px;"><span class="safe-guide-tag">Bottom Metadata Chrome (140pt reserved)</span></div>
+
+            <div class="caption-anchor" id="captionAnchor">
+              <div class="drag-badge" id="dragBadge">Offset: 0 pt</div>
+              <div class="caption-pill" id="captionPill" role="button" tabindex="0" title="Drag vertically to reposition · Tap for actions">
+                شوف شو صار لما جرّبنا هاي الطريقة
+              </div>
+            </div>
+
+            <div class="reels-bottom-meta">
+              <div class="author-row">
+                <div class="avatar">T</div>
+                <div class="author-handle" id="authorHandle">tech.explainer</div>
+                <div class="follow-chip">Follow</div>
+              </div>
+              <div class="reel-desc" id="reelDesc">Simulated demo clip — drop a real .mp4 or .mov to test live SSE streaming!</div>
+              <div class="audio-marquee">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>
+                <span id="audioLabel">Original audio · tech.explainer</span>
+              </div>
+            </div>
+
+            <div class="reels-actions">
+              <div class="action-item"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>48.2K</span></div>
+              <div class="action-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>1,204</span></div>
+              <div class="action-item"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>8.9K</span></div>
+              <div class="action-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></div>
+            </div>
+
+            <div class="reel-progress-track"><div class="reel-progress-fill" id="progressFill"></div></div>
+
+            <div class="sheet-backdrop" id="actionSheetBackdrop">
+              <div class="action-sheet-group">
+                <div class="action-sheet-header">الترجمة التلقائية (الأردنية)</div>
+                <button class="action-sheet-btn" id="sheetHideBtn">إخفاء الترجمة لهذا الفيديو</button>
+                <button class="action-sheet-btn" id="sheetToggleBtn">تعطيل الترجمة التلقائية</button>
+                <button class="action-sheet-btn" id="sheetSettingsBtn">إعدادات الترجمة</button>
+              </div>
+              <div class="action-sheet-group"><button class="action-sheet-btn cancel" id="sheetCancelBtn">إلغاء</button></div>
+            </div>
+          </div>
+
+          <div class="home-indicator light-bar"></div>
+        </div>
+      </div>
+
+      <div class="reel-controls">
+        <div class="control-row">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="pill-btn active" id="playPauseBtn">Pause</button>
+            <button class="pill-btn" id="muteBtn" style="display:none;">Mute</button>
+            <button class="pill-btn" id="loadingDemoBtn">Loading Pill</button>
+            <button class="pill-btn" id="skipDemoBtn">Skip State</button>
+            <button class="pill-btn" id="openSheetBtn">Action Sheet</button>
+          </div>
+          <button class="pill-btn" id="resetPosMini">Reset Y</button>
+        </div>
+        <div class="scrub-row">
+          <span id="timeLabel">0.4s</span>
+          <input type="range" id="timeScrubber" min="0" max="15.0" step="0.05" value="0.4" />
+          <span id="durationLabel">15.0s</span>
+        </div>
+        <div style="font-size:11px; color:var(--studio-muted);">
+          Tap the video to play/pause · Drag the Arabic pill vertically · Tap the pill for the native action sheet.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PHONE 2: SETTINGS VIEW ==================== -->
+    <section class="phone-column" id="settingsColumn">
+      <div class="phone-label">
+        <span>Native Grouped Settings</span>
+        <code>IGRSUBSettingsViewController</code>
+        <code id="themeCodeTag">Dark</code>
+      </div>
+
+      <div class="phone-bezel">
+        <div class="phone-screen">
+          <div class="dynamic-island"></div>
+          <div class="status-bar light-ink" id="settingsStatusBar">
+            <span>9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><path d="M7.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4.1 6.2a4.8 4.8 0 016.8 0l-1.1 1.1a3.2 3.2 0 00-4.6 0L4.1 6.2zm-3-3a9 9 0 0112.8 0l-1.1 1.1a7.4 7.4 0 00-10.6 0L1.1 3.2z"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.6" y="0.6" width="20.3" height="10.8" rx="3" stroke="currentColor" stroke-opacity="0.5"/><rect x="2.2" y="2.2" width="16.5" height="7.6" rx="1.6" fill="currentColor"/><path d="M22.2 4v4a1.7 1.7 0 000-4z" fill="currentColor" fill-opacity="0.5"/></svg>
+            </div>
+          </div>
+
+          <div class="settings-screen theme-dark" id="settingsScreen">
+            <nav class="ios-nav">
+              <button class="ios-nav-btn" id="doneSettingsBtn">تم</button>
+              <div class="ios-nav-title">ترجمة الريلز • الأردنية</div>
+              <div class="ios-nav-spacer"></div>
+            </nav>
+
+            <div class="settings-scroll">
+              <div class="preview-banner">
+                <div class="preview-banner-label">معاينة مباشرة</div>
+                <div class="preview-banner-pill" id="settingsPreviewPill">شوف شو صار لما جرّبنا هاي الطريقة</div>
+              </div>
+
+              <div class="section-wrap">
+                <div class="section-title">عام</div>
+                <div class="ios-group">
+                  <div class="ios-row">
+                    <span class="ios-row-label">الترجمة التلقائية للفيديوهات الأجنبية</span>
+                    <button class="ios-switch on" id="masterSwitch" aria-label="Toggle auto-translate"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-wrap">
+                <div class="section-title">
+                  <span>مجموعة مفاتيح Gemini (Multi-Key Pool)</span>
+                </div>
+                <div class="ios-group">
+                  <div class="ios-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+                    <textarea class="key-textarea" id="apiKeysInput" placeholder="One API key per line (or leave blank to use .env.local / env pool)..." autocomplete="off" spellcheck="false"></textarea>
+                    <div class="key-pool-meta">
+                      <span class="key-count-badge" id="keyCountBadge">يستخدم مفتاح الخادم</span>
+                      <span>تدوير تلقائي عند 429/503</span>
+                    </div>
+                  </div>
+                  <div class="ios-row">
+                    <button class="test-btn" id="testKeyBtn">اختبار كل المفاتيح</button>
+                    <span class="status-pill idle" id="testStatusPill">Not tested</span>
+                  </div>
+                </div>
+                <div class="section-footer">
+                  أضف مفتاحاً واحداً أو أكثر لمضاعفة الحصة وتفادي حدود 429. تُرسل المفاتيح عبر localhost فقط ولا تُحفظ على القرص.
+                </div>
+              </div>
+
+              <div class="section-wrap">
+                <div class="section-title">المظهر والذاكرة</div>
+                <div class="ios-group">
+                  <div class="ios-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+                    <span class="ios-row-label">حجم الخط</span>
+                    <div class="ios-seg" id="sizeSegControl">
+                      <button data-size="15">صغير</button>
+                      <button data-size="17.5" class="active">وسط</button>
+                      <button data-size="20">كبير</button>
+                    </div>
+                  </div>
+                  <div class="ios-row">
+                    <button class="ios-action-btn" id="resetPositionBtn">
+                      <span>إعادة ضبط موقع الترجمة</span>
+                      <span class="ios-row-sub" id="offsetReadout">افتراضي</span>
+                    </button>
+                  </div>
+                  <div class="ios-row">
+                    <button class="ios-action-btn danger" id="clearCacheBtn">
+                      <span>مسح الكاش المحفوظ</span>
+                      <span class="ios-row-sub" id="cacheCountReadout">0 videos</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-wrap">
+                <div class="section-title">التشخيص</div>
+                <div class="ios-group">
+                  <div class="ios-row">
+                    <span class="ios-row-label">وضع التشخيص المخفي</span>
+                    <button class="ios-switch" id="diagSwitch" aria-label="Toggle diagnostics"></button>
+                  </div>
+                  <div class="ios-row" id="diagLogRow" style="display:none; flex-direction:column; align-items:stretch; gap:8px;">
+                    <div class="diag-box" id="diagBox">(diagnostics buffer empty)</div>
+                    <div style="display:flex; justify-content:space-between; padding:2px 2px 0;">
+                      <button class="test-btn" id="copyLogBtn" style="font-size:13.5px;">نسخ السجل</button>
+                      <button class="test-btn" id="clearLogBtn" style="font-size:13.5px; color:#ff453a;">مسح</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-indicator light-bar" id="settingsHomeIndicator"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const DEMO_CUES = [
+        { s: 0.3, e: 2.8, t: "شوف شو صار لما جرّبنا هاي الطريقة", arrival_ms: 0 },
+        { s: 2.9, e: 5.7, t: "الموضوع طلع أبسط بكثير\nمما كنا متخيلين", arrival_ms: 0 },
+        { s: 5.8, e: 8.6, t: "قبل ما نغيّر الإعدادات\nكان يأخذ وقت طويل", arrival_ms: 0 },
+        { s: 8.7, e: 11.7, t: "هسّا بنشغله بثانية وحدة\nوبدون أي تعقيد", arrival_ms: 0 },
+        { s: 11.8, e: 14.6, t: "احفظ الفيديو عشان ترجعله بعدين", arrival_ms: 0 }
+      ];
+      const DEMO_DURATION = 15.0;
+      const MIN_BOTTOM = 168;
+      const MAX_BOTTOM = 740;
+      const STORAGE_OFFSET_KEY = "igsub_preview_offset_pt";
+
+      let serverOnline = false;
+      let serverKeysCount = 0;
+      let serverKeySource = "missing";
+      let serverKeyPrefix = "";
+      let serverEgressMode = "unknown";
+      let serverEgressLoc = "";
+      let ffmpegAvailable = false;
+
+      let loadedFile = null;
+      let loadedObjectURL = null;
+      let activeMediaEl = null;
+      let activeCues = DEMO_CUES.slice();
+      let activeSkipReason = "none";
+      let duration = DEMO_DURATION;
+      let currentTime = 0.4;
+      let playing = true;
+      let isTranslating = false;
+      let skipOverride = false;
+      let loadingOverride = false;
+      let hiddenForReel = false;
+      let autoTranslate = true;
+      let captionFontSize = 17.5;
+      let savedOffset = Number(localStorage.getItem(STORAGE_OFFSET_KEY) || 0);
+      if (!Number.isFinite(savedOffset)) savedOffset = 0;
+      let activeCueIdx = -1;
+      let lastRenderedCueIdx = -999;
+      let lastFrameTs = performance.now();
+      let streamAbortController = null;
+      let diagLines = [];
+
+      // Elements
+      const serverBadge = document.getElementById("serverBadge");
+      const labPanel = document.getElementById("labPanel");
+      const sourceModeTag = document.getElementById("sourceModeTag");
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("fileInput");
+      const fileMeta = document.getElementById("fileMeta");
+      const modelSelect = document.getElementById("modelSelect");
+      const customModelInput = document.getElementById("customModelInput");
+      const probeModelsBtn = document.getElementById("probeModelsBtn");
+      const refreshModelsBtn = document.getElementById("refreshModelsBtn");
+      const endpointBadge = document.getElementById("endpointBadge");
+      const catalogSourceLabel = document.getElementById("catalogSourceLabel");
+      const translateBtn = document.getElementById("translateBtn");
+      const clearVideoBtn = document.getElementById("clearVideoBtn");
+      const bypassCacheCheck = document.getElementById("bypassCacheCheck");
+      const streamBar = document.getElementById("streamBar");
+      const streamBarText = document.getElementById("streamBarText");
+      const labError = document.getElementById("labError");
+      const labNotice = document.getElementById("labNotice");
+      const telemetryState = document.getElementById("telemetryState");
+      const metricTTFC = document.getElementById("metricTTFC");
+      const metricTotalMs = document.getElementById("metricTotalMs");
+      const metricAudioKB = document.getElementById("metricAudioKB");
+      const metricFfmpegMs = document.getElementById("metricFfmpegMs");
+      const metricCache = document.getElementById("metricCache");
+      const metricThoughts = document.getElementById("metricThoughts");
+      const metricLang = document.getElementById("metricLang");
+      const metricSkip = document.getElementById("metricSkip");
+      const metricPool = document.getElementById("metricPool");
+      const cueCountTag = document.getElementById("cueCountTag");
+      const cueList = document.getElementById("cueList");
+
+      const demoBackdrop = document.getElementById("demoBackdrop");
+      const realVideo = document.getElementById("realVideo");
+      const realAudio = document.getElementById("realAudio");
+      const audioModeChip = document.getElementById("audioModeChip");
+      const pauseFlash = document.getElementById("pauseFlash");
+      const authorHandle = document.getElementById("authorHandle");
+      const reelDesc = document.getElementById("reelDesc");
+      const audioLabel = document.getElementById("audioLabel");
+
+      const captionAnchor = document.getElementById("captionAnchor");
+      const captionPill = document.getElementById("captionPill");
+      const dragBadge = document.getElementById("dragBadge");
+      const progressFill = document.getElementById("progressFill");
+      const timeScrubber = document.getElementById("timeScrubber");
+      const timeLabel = document.getElementById("timeLabel");
+      const durationLabel = document.getElementById("durationLabel");
+      const playPauseBtn = document.getElementById("playPauseBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const loadingDemoBtn = document.getElementById("loadingDemoBtn");
+      const skipDemoBtn = document.getElementById("skipDemoBtn");
+      const openSheetBtn = document.getElementById("openSheetBtn");
+      const resetPosMini = document.getElementById("resetPosMini");
+
+      const sheetBackdrop = document.getElementById("actionSheetBackdrop");
+      const sheetHideBtn = document.getElementById("sheetHideBtn");
+      const sheetToggleBtn = document.getElementById("sheetToggleBtn");
+      const sheetSettingsBtn = document.getElementById("sheetSettingsBtn");
+      const sheetCancelBtn = document.getElementById("sheetCancelBtn");
+
+      const masterSwitch = document.getElementById("masterSwitch");
+      const apiKeysInput = document.getElementById("apiKeysInput");
+      const keyCountBadge = document.getElementById("keyCountBadge");
+      const testKeyBtn = document.getElementById("testKeyBtn");
+      const testStatusPill = document.getElementById("testStatusPill");
+      const sizeSegControl = document.getElementById("sizeSegControl");
+      const settingsPreviewPill = document.getElementById("settingsPreviewPill");
+      const resetPositionBtn = document.getElementById("resetPositionBtn");
+      const offsetReadout = document.getElementById("offsetReadout");
+      const clearCacheBtn = document.getElementById("clearCacheBtn");
+      const cacheCountReadout = document.getElementById("cacheCountReadout");
+      const diagSwitch = document.getElementById("diagSwitch");
+      const diagLogRow = document.getElementById("diagLogRow");
+      const diagBox = document.getElementById("diagBox");
+      const copyLogBtn = document.getElementById("copyLogBtn");
+      const clearLogBtn = document.getElementById("clearLogBtn");
+
+      const settingsScreen = document.getElementById("settingsScreen");
+      const settingsStatusBar = document.getElementById("settingsStatusBar");
+      const settingsHomeIndicator = document.getElementById("settingsHomeIndicator");
+      const themeCodeTag = document.getElementById("themeCodeTag");
+      const topSafeGuide = document.getElementById("topSafeGuide");
+      const bottomSafeGuide = document.getElementById("bottomSafeGuide");
+      const toggleSafeGuide = document.getElementById("toggleSafeGuide");
+      const toast = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function logDiag(stage, message) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0");
+        diagLines.push(`${ts} [${stage}] ${message}`);
+        if (diagLines.length > 200) diagLines.shift();
+        diagBox.textContent = diagLines.join("\n");
+        diagBox.scrollTop = diagBox.scrollHeight;
+      }
+
+      function showError(msg) {
+        if (!msg) { labError.textContent = ""; labError.classList.remove("visible"); return; }
+        labError.textContent = msg;
+        labError.classList.add("visible");
+      }
+
+      function parseTypedKeys() {
+        const raw = apiKeysInput.value || "";
+        return raw.split(/[\r\n,;]+/).map(s => s.trim()).filter(Boolean);
+      }
+
+      function attachKeyHeaders(headers) {
+        const keys = parseTypedKeys();
+        if (keys.length > 0) {
+          headers["X-Gemini-Api-Keys"] = encodeURIComponent(keys.join("\n"));
+        }
+        return headers;
+      }
+
+      function formatFriendlyError(errMsg, errKind) {
+        const hints = {
+          timeout: "Stall/Timeout (>3.5s first byte or read timeout). Try Auto-Pick Fastest.",
+          http_400: "HTTP 400 (Invalid argument / parameter).",
+          http_401: "HTTP 401 (Invalid API key).",
+          http_403: "HTTP 403 (Permission denied for this key/endpoint).",
+          http_404: "HTTP 404 (Model unavailable).",
+          http_429: "HTTP 429 (All pool keys/models hit quota — add another key in Settings).",
+          http_503: "HTTP 503 (Model overloaded — tried backups).",
+          network: "Network connection error."
+        };
+        const h = hints[errKind] || "";
+        return h ? `${h}\n${errMsg || ""}`.trim() : (errMsg || "Request failed");
+      }
+
+      function getSelectedModel() {
+        if (modelSelect.value === "__custom__") return customModelInput.value.trim() || "gemini-3.5-flash-lite";
+        return modelSelect.value;
+      }
+
+      function updateActiveKeyUI() {
+        const typed = parseTypedKeys();
+        const egressTag = serverEgressMode === "direct" ? `Direct ${serverEgressLoc || "JO"}` : (serverEgressMode === "vpn" ? "VPN/WARP" : serverEgressMode);
+
+        if (typed.length > 0) {
+          keyCountBadge.textContent = `${typed.length} مفاتيح مضافة • تدوير تلقائي`;
+          if (serverOnline) {
+            const label = typed.length > 1
+              ? `Settings Pool (${typed.length} keys)`
+              : (typed[0].startsWith("AIza") ? "Settings AI Studio (AIza...)" : (typed[0].startsWith("AQ.") ? "Settings Key (AQ.)" : "Settings Key"));
+            serverBadge.textContent = `Active: ${label} • ${egressTag}`;
+            serverBadge.classList.add("online");
+            labNotice.innerHTML = `Active Key: <code>${escapeHtml(label)}</code> (overrides env) • <code>ffmpeg</code> ${ffmpegAvailable ? "OK" : "MISSING"} • Egress: <code>${escapeHtml(egressTag)}</code>`;
+          }
+          return;
+        }
+
+        if (serverKeysCount > 0) {
+          keyCountBadge.textContent = `يستخدم ${serverKeysCount} مفتاح من الخادم`;
+          const src = serverKeySource === "env_local" ? `.env.local (${serverKeyPrefix})` : `env (${serverKeyPrefix})`;
+          if (serverOnline) {
+            serverBadge.textContent = `Live v3.0 • ${serverKeysCount} key(s) • ${egressTag}`;
+            serverBadge.classList.add("online");
+            labNotice.innerHTML = `Active Pool: <code>${escapeHtml(src)}</code> (${serverKeysCount} key) • <code>ffmpeg</code> ${ffmpegAvailable ? "OK" : "MISSING"} • Egress: <code>${escapeHtml(egressTag)}</code>`;
+          }
+        } else {
+          keyCountBadge.textContent = "لا توجد مفاتيح";
+          if (serverOnline) {
+            serverBadge.textContent = `Live Lab • No Key • ${egressTag}`;
+            serverBadge.classList.add("online");
+            labNotice.innerHTML = `Paste 1+ API keys in Settings (right phone) or set <code>GEMINI_API_KEYS</code> in <code>.env.local</code>.`;
+          }
+        }
+      }
+
+      apiKeysInput.addEventListener("input", updateActiveKeyUI);
+
+      function clampOffset(offset) { return Math.max(0, Math.min(MAX_BOTTOM - MIN_BOTTOM, Math.round(offset))); }
+      function applyOffset() {
+        savedOffset = clampOffset(savedOffset);
+        captionAnchor.style.bottom = (MIN_BOTTOM + savedOffset) + "px";
+        dragBadge.textContent = savedOffset === 0 ? "Offset: Default (0 pt)" : `Offset: +${savedOffset} pt`;
+        offsetReadout.textContent = savedOffset === 0 ? "افتراضي" : `+${savedOffset} pt`;
+        try { localStorage.setItem(STORAGE_OFFSET_KEY, String(savedOffset)); } catch (_) {}
+      }
+
+      function applyFontSize(size) {
+        captionFontSize = size;
+        const lh = size + 3.0;
+        if (!loadingOverride && !(isTranslating && activeCues.length === 0)) {
+          captionPill.style.fontSize = size + "px";
+          captionPill.style.lineHeight = lh + "px";
+        }
+        settingsPreviewPill.style.fontSize = size + "px";
+        settingsPreviewPill.style.lineHeight = lh + "px";
+        Array.from(sizeSegControl.querySelectorAll("button")).forEach(b => b.classList.toggle("active", Number(b.dataset.size) === size));
+      }
+
+      function crossfadeText(text, isLoading) {
+        captionPill.classList.add("fading");
+        setTimeout(() => {
+          captionPill.classList.toggle("loading", Boolean(isLoading));
+          if (isLoading) {
+            captionPill.style.fontSize = "11px";
+            captionPill.style.lineHeight = "14px";
+          } else {
+            captionPill.style.fontSize = captionFontSize + "px";
+            captionPill.style.lineHeight = (captionFontSize + 3.0) + "px";
+          }
+          captionPill.innerHTML = escapeHtml(text).replace(/\n/g, "<br>");
+          captionPill.classList.remove("fading");
+        }, 70);
+      }
+
+      function findCueIndex(t, cues) {
+        let lo = 0, hi = cues.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const c = cues[mid];
+          if (t < c.s) hi = mid - 1;
+          else if (t > c.e) lo = mid + 1;
+          else return mid;
+        }
+        return -1;
+      }
+
+      function appendCueRow(cue, idx) {
+        const empty = cueList.querySelector(".cue-empty");
+        if (empty) empty.remove();
+        const el = document.createElement("div");
+        el.className = "cue-item" + (idx === activeCueIdx ? " active" : "");
+        el.dataset.idx = String(idx);
+        const ts = document.createElement("div");
+        ts.className = "cue-ts";
+        const spanRange = document.createElement("span");
+        spanRange.textContent = `${cue.s.toFixed(2)}s → ${cue.e.toFixed(2)}s`;
+        ts.appendChild(spanRange);
+        if (cue.arrival_ms > 0) {
+          const spanArr = document.createElement("span");
+          spanArr.className = "cue-arr";
+          spanArr.textContent = `@ +${cue.arrival_ms}ms`;
+          ts.appendChild(spanArr);
+        }
+        const txt = document.createElement("div");
+        txt.className = "cue-text";
+        txt.textContent = cue.t;
+        el.appendChild(ts);
+        el.appendChild(txt);
+        el.addEventListener("click", () => { seekTo(cue.s + 0.02); renderCaptionState(true); });
+        cueList.appendChild(el);
+        cueCountTag.textContent = `${activeCues.length} ${activeCues.length === 1 ? "cue" : "cues"}`;
+      }
+
+      function renderCueList() {
+        cueList.innerHTML = "";
+        cueCountTag.textContent = `${activeCues.length} ${activeCues.length === 1 ? "cue" : "cues"}`;
+        if (activeCues.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "cue-empty";
+          empty.textContent = isTranslating
+            ? "Waiting for first streamed cue…"
+            : activeSkipReason === "already_arabic"
+              ? "Skipped silently — Arabic speech detected."
+              : activeSkipReason === "no_speech"
+                ? "Skipped silently — No speech / music only."
+                : "No cues yet.";
+          cueList.appendChild(empty);
+          return;
+        }
+        activeCues.forEach((cue, idx) => appendCueRow(cue, idx));
+      }
+
+      function highlightActiveCueRow(idx) {
+        cueList.querySelectorAll(".cue-item").forEach((el) => {
+          const m = Number(el.dataset.idx) === idx;
+          el.classList.toggle("active", m);
+          if (m) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+      }
+
+      function seekTo(sec) {
+        const clamped = Math.max(0, Math.min(duration || 0, sec));
+        currentTime = clamped;
+        if (activeMediaEl) { try { activeMediaEl.currentTime = clamped; } catch (_) {} }
+      }
+
+      function setPlayState(shouldPlay) {
+        playing = shouldPlay;
+        playPauseBtn.textContent = playing ? "Pause" : "Play";
+        playPauseBtn.classList.toggle("active", playing);
+        pauseFlash.classList.toggle("visible", !playing && Boolean(activeMediaEl));
+        if (activeMediaEl) {
+          if (playing) activeMediaEl.play().catch(() => { playing = false; playPauseBtn.textContent = "Play"; playPauseBtn.classList.remove("active"); });
+          else activeMediaEl.pause();
+        }
+      }
+
+      function renderCaptionState(force) {
+        const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+        progressFill.style.width = pct.toFixed(2) + "%";
+        timeScrubber.max = String(Math.max(0.1, duration));
+        timeScrubber.value = String(Math.min(duration, currentTime));
+        timeLabel.textContent = currentTime.toFixed(1) + "s";
+        durationLabel.textContent = duration.toFixed(1) + "s";
+
+        const shouldSkip = skipOverride || activeSkipReason !== "none";
+        if (!autoTranslate || hiddenForReel) {
+          captionPill.classList.add("hidden");
+          lastRenderedCueIdx = -2;
+          return;
+        }
+        // Only show loading pill BEFORE cue #1 arrives!
+        if ((isTranslating && activeCues.length === 0) || loadingOverride) {
+          captionPill.classList.remove("hidden");
+          if (force || lastRenderedCueIdx !== -99) {
+            lastRenderedCueIdx = -99;
+            crossfadeText("جاري الترجمة…", true);
+          }
+          return;
+        }
+        if (shouldSkip) {
+          captionPill.classList.add("hidden");
+          lastRenderedCueIdx = -3;
+          return;
+        }
+        const idx = findCueIndex(currentTime, activeCues);
+        if (idx === -1) {
+          captionPill.classList.add("hidden");
+          activeCueIdx = -1;
+          if (lastRenderedCueIdx !== -1) { lastRenderedCueIdx = -1; highlightActiveCueRow(-1); }
+          return;
+        }
+        captionPill.classList.remove("hidden");
+        if (force || idx !== lastRenderedCueIdx) {
+          activeCueIdx = idx;
+          lastRenderedCueIdx = idx;
+          crossfadeText(activeCues[idx].t, false);
+          highlightActiveCueRow(idx);
+        }
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
+        lastFrameTs = now;
+        if (activeMediaEl) {
+          if (Number.isFinite(activeMediaEl.duration) && activeMediaEl.duration > 0) duration = activeMediaEl.duration;
+          currentTime = activeMediaEl.currentTime || 0;
+          renderCaptionState(false);
+        } else if (playing && !loadingOverride && !skipOverride && !hiddenForReel && autoTranslate) {
+          currentTime += dt;
+          if (currentTime >= duration) currentTime = 0;
+          renderCaptionState(false);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // ================== SERVER & DISCOVERY ==================
+      async function discoverModels() {
+        if (!serverOnline) return;
+        refreshModelsBtn.disabled = true;
+        refreshModelsBtn.textContent = "…";
+        try {
+          const resp = await fetch("/api/models", { headers: attachKeyHeaders({}), cache: "no-store" });
+          const data = await resp.json();
+          if (!resp.ok || !Array.isArray(data.models) || data.models.length === 0) throw new Error(data.catalog_error || "Failed");
+          const prevCustom = modelSelect.value === "__custom__" ? customModelInput.value : "";
+          modelSelect.innerHTML = "";
+          data.models.forEach((m, i) => {
+            const opt = document.createElement("option");
+            opt.value = m;
+            opt.textContent = i === 0 ? `${m} (recommended)` : m;
+            modelSelect.appendChild(opt);
+          });
+          const customOpt = document.createElement("option");
+          customOpt.value = "__custom__";
+          customOpt.textContent = "Custom model ID…";
+          modelSelect.appendChild(customOpt);
+          if (prevCustom) { modelSelect.value = "__custom__"; customModelInput.style.display = "block"; customModelInput.value = prevCustom; }
+          else { modelSelect.value = data.default_model || data.models[0]; customModelInput.style.display = "none"; }
+          catalogSourceLabel.textContent = data.source === "live_catalog" ? `live catalog (${data.models.length})` : "presets";
+          catalogSourceLabel.style.color = data.source === "live_catalog" ? "var(--green)" : "var(--amber)";
+          logDiag("MODELS", `src=${data.source} count=${data.models.length} default=${data.default_model}`);
+        } catch (err) {
+          logDiag("MODELS", `fallback: ${err.message}`);
+        } finally {
+          refreshModelsBtn.disabled = false;
+          refreshModelsBtn.textContent = "↻ Discover";
+        }
+      }
+
+      async function probeFastestModels() {
+        if (!serverOnline) return;
+        probeModelsBtn.disabled = true;
+        probeModelsBtn.textContent = "Racing…";
+        showError("");
+        try {
+          const resp = await fetch("/api/probe-models", { method: "POST", headers: attachKeyHeaders({}) });
+          const data = await resp.json();
+          if (!resp.ok || !Array.isArray(data.results)) throw new Error(formatFriendlyError(data.error, data.error_kind));
+          modelSelect.innerHTML = "";
+          data.results.forEach((r) => {
+            const opt = document.createElement("option");
+            opt.value = r.model;
+            opt.textContent = r.ok
+              ? `${r.model} — ${r.latency_ms}ms (th=${r.thought_tokens})${r.model === data.fastest_model ? " ★" : ""}`
+              : `${r.model} — [${r.http_status === 0 ? "timeout" : "HTTP " + r.http_status}]`;
+            modelSelect.appendChild(opt);
+          });
+          const customOpt = document.createElement("option");
+          customOpt.value = "__custom__";
+          customOpt.textContent = "Custom model ID…";
+          modelSelect.appendChild(customOpt);
+          if (data.fastest_model) {
+            modelSelect.value = data.fastest_model;
+            customModelInput.style.display = "none";
+            const w = data.results.find(r => r.model === data.fastest_model);
+            catalogSourceLabel.textContent = `fastest: ${w ? w.latency_ms + "ms" : "ok"}`;
+            catalogSourceLabel.style.color = "var(--green)";
+            showToast(`Fastest: ${data.fastest_model} (${w ? w.latency_ms : "?"}ms)`);
+          }
+        } catch (err) {
+          showError(err.message);
+        } finally {
+          probeModelsBtn.disabled = false;
+          probeModelsBtn.textContent = "⚡ Auto-Pick Fastest";
+        }
+      }
+
+      refreshModelsBtn.addEventListener("click", discoverModels);
+      probeModelsBtn.addEventListener("click", probeFastestModels);
+      modelSelect.addEventListener("change", () => {
+        const isCustom = modelSelect.value === "__custom__";
+        customModelInput.style.display = isCustom ? "block" : "none";
+        if (isCustom && !customModelInput.value.trim()) customModelInput.focus();
+      });
+
+      function updatePoolDisplay(health, keySlot, model) {
+        if (!health) return;
+        const statusWord = health.cooling_pairs > 0 ? `${health.cooling_pairs} cooling` : "Healthy";
+        const slotText = keySlot > 0 ? `Key #${keySlot}/${health.total_keys}` : `${health.active_keys}/${health.total_keys} keys`;
+        metricPool.textContent = `${slotText}${model ? " • " + model : ""} • ${statusWord}`;
+        metricPool.className = "metric-value " + (health.active_keys > 0 ? (health.cooling_pairs > 0 ? "warn" : "ok") : "err");
+      }
+
+      async function checkServerStatus() {
+        if (location.protocol === "file:") {
+          serverBadge.textContent = "Static Demo Mode (file://)";
+          serverBadge.classList.remove("online");
+          return;
+        }
+        try {
+          const resp = await fetch("/api/status", { cache: "no-store" });
+          if (!resp.ok) throw new Error("offline");
+          const data = await resp.json();
+          serverOnline = Boolean(data.ok);
+          serverKeysCount = Number(data.active_keys_count || 0);
+          serverKeySource = data.key_source || "missing";
+          serverKeyPrefix = data.key_prefix || "";
+          serverEgressMode = (data.egress && data.egress.mode) || "unknown";
+          serverEgressLoc = (data.egress && data.egress.loc) || "";
+          ffmpegAvailable = Boolean(data.ffmpeg_available);
+          cacheCountReadout.textContent = `${data.cache_count || 0} videos`;
+          updatePoolDisplay(data.pool_health, 0, data.default_model);
+          updateActiveKeyUI();
+          if (loadedFile) translateBtn.disabled = false;
+          await discoverModels();
+        } catch (_) {
+          serverOnline = false;
+          serverBadge.textContent = "Offline — Demo Mode";
+          serverBadge.classList.remove("online");
+        }
+      }
+
+      // ================== SSE STREAMING TRANSLATION ==================
+      function resetTelemetry() {
+        telemetryState.textContent = "IDLE";
+        [metricTTFC, metricTotalMs, metricAudioKB, metricFfmpegMs, metricCache, metricThoughts, metricLang, metricSkip].forEach(el => {
+          el.textContent = "—";
+          el.className = el === metricTTFC ? "metric-value hero" : "metric-value";
+        });
+      }
+
+      function handleSSEEvent(eventName, data) {
+        if (eventName === "meta") {
+          activeSkipReason = data.skip_reason || "none";
+          metricAudioKB.textContent = `${data.audio_kb} KB (${data.audio_bitrate || "24k"})`;
+          metricFfmpegMs.textContent = `${data.ffmpeg_ms} ms`;
+          metricLang.textContent = data.detected_language || "unknown";
+          metricSkip.textContent = activeSkipReason;
+          metricSkip.className = "metric-value " + (activeSkipReason === "none" ? "ok" : "warn");
+          metricCache.textContent = data.cache_hit ? "⚡ DISK CACHE 0ms" : "MISS → STREAMED";
+          metricCache.className = "metric-value " + (data.cache_hit ? "ok" : "warn");
+          endpointBadge.textContent = data.cache_hit
+            ? "Disk Cache (0 API calls)"
+            : `${data.endpoint_used || "ai_studio"} • key#${data.key_slot || 1} • ${data.thinking_mode || "minimal"}`;
+          if (activeSkipReason !== "none") {
+            isTranslating = false;
+            streamBar.classList.remove("visible");
+            renderCueList();
+            renderCaptionState(true);
+            showToast(activeSkipReason === "already_arabic" ? "Arabic audio — hidden silently" : "No speech — hidden silently");
+          } else {
+            streamBarText.textContent = `Meta ready (${data.detected_language}) — streaming cues…`;
+          }
+          logDiag("META", `lang=${data.detected_language} skip=${activeSkipReason} cache=${data.cache_hit} model=${data.model} key#${data.key_slot}`);
+          return;
+        }
+
+        if (eventName === "cue") {
+          const cue = { s: Number(data.s), e: Number(data.e), t: String(data.t), arrival_ms: Number(data.arrival_ms || 0) };
+          const idx = activeCues.length;
+          activeCues.push(cue);
+          appendCueRow(cue, idx);
+
+          if (idx === 0) {
+            metricTTFC.textContent = data.ttfc_ms === 0 ? "0 ms ⚡" : `${data.ttfc_ms} ms`;
+            metricTTFC.className = "metric-value hero";
+            streamBarText.textContent = `First cue @ ${data.ttfc_ms}ms — streaming rest…`;
+            if (activeMediaEl && !playing) setPlayState(true);
+          }
+          renderCaptionState(idx === 0);
+          logDiag("CUE", `#${idx + 1} @ +${cue.arrival_ms}ms [${cue.s.toFixed(2)}->${cue.e.toFixed(2)}]`);
+          return;
+        }
+
+        if (eventName === "done") {
+          isTranslating = false;
+          streamBar.classList.remove("visible");
+          telemetryState.textContent = "DONE";
+          metricTTFC.textContent = data.cache_hit ? `${data.ttfc_ms} ms ⚡` : `${data.ttfc_ms} ms`;
+          metricTotalMs.textContent = `${data.total_ms} ms`;
+          metricThoughts.textContent = `${data.thought_tokens} (${data.thinking_mode || "minimal"})`;
+          metricThoughts.className = "metric-value " + (data.thought_tokens === 0 ? "ok" : "err");
+          cacheCountReadout.textContent = `${data.cache_count || 0} videos`;
+          updatePoolDisplay(data.pool_health, data.key_slot, data.model);
+          if (data.skip_reason === "none" && activeCues.length > 0) {
+            showToast(data.cache_hit ? `⚡ Instant cache hit (${activeCues.length} cues)` : `Streamed ${activeCues.length} cues (TTFC ${data.ttfc_ms}ms)`);
+          }
+          renderCaptionState(true);
+          logDiag("DONE", `cache=${data.cache_hit} TTFC=${data.ttfc_ms}ms total=${data.total_ms}ms th=${data.thought_tokens} cues=${data.cues_count} model=${data.model}`);
+          return;
+        }
+
+        if (eventName === "error") {
+          isTranslating = false;
+          streamBar.classList.remove("visible");
+          telemetryState.textContent = "ERROR";
+          updatePoolDisplay(data.pool_health, data.key_slot, data.model);
+          showError(formatFriendlyError(data.error, data.error_kind));
+          renderCaptionState(true);
+          logDiag("ERROR", `[${data.error_kind || "err"}] ${data.error}`);
+        }
+      }
+
+      async function runStreamTranslation() {
+        if (!loadedFile || !serverOnline) return;
+        if (streamAbortController) { streamAbortController.abort(); streamAbortController = null; }
+        streamAbortController = new AbortController();
+
+        showError("");
+        isTranslating = true;
+        hiddenForReel = false;
+        activeSkipReason = "none";
+        activeCues = [];
+        lastRenderedCueIdx = -999;
+        renderCueList();
+        resetTelemetry();
+
+        translateBtn.disabled = true;
+        translateBtn.textContent = "Streaming…";
+        telemetryState.textContent = "STREAMING";
+        streamBar.classList.add("visible");
+        streamBarText.textContent = "Extracting 24 kbps mono audio…";
+        renderCaptionState(true);
+
+        const headers = attachKeyHeaders({
+          "Content-Type": loadedFile.type || "application/octet-stream",
+          "X-File-Name": encodeURIComponent(loadedFile.name),
+          "X-Model": getSelectedModel(),
+          "X-Bypass-Cache": bypassCacheCheck.checked ? "1" : "0"
+        });
+
+        try {
+          const resp = await fetch("/api/translate-stream", {
+            method: "POST",
+            headers,
+            body: loadedFile,
+            signal: streamAbortController.signal
+          });
+          const ct = resp.headers.get("Content-Type") || "";
+          if (!resp.ok || !ct.includes("text/event-stream")) {
+            const errJson = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+            throw new Error(formatFriendlyError(errJson.error, errJson.error_kind));
+          }
+
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buf = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            while (buf.includes("\n\n")) {
+              const splitIdx = buf.indexOf("\n\n");
+              const rawFrame = buf.slice(0, splitIdx);
+              buf = buf.slice(splitIdx + 2);
+              let evName = "message";
+              let evData = "";
+              for (const line of rawFrame.split("\n")) {
+                if (line.startsWith("event:")) evName = line.slice(6).trim();
+                else if (line.startsWith("data:")) evData += line.slice(5).trim();
+              }
+              if (evData) {
+                try { handleSSEEvent(evName, JSON.parse(evData)); } catch (_) {}
+              }
+            }
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          isTranslating = false;
+          streamBar.classList.remove("visible");
+          telemetryState.textContent = "ERROR";
+          showError(err.message || "Streaming failed");
+          renderCaptionState(true);
+        } finally {
+          isTranslating = false;
+          streamBar.classList.remove("visible");
+          translateBtn.disabled = !loadedFile || !serverOnline;
+          translateBtn.textContent = "Stream Translate";
+        }
+      }
+
+      // ================== MEDIA DROP & CONTROLS ==================
+      function loadLocalMediaFile(file) {
+        if (!file) return;
+        showError("");
+        if (streamAbortController) { streamAbortController.abort(); streamAbortController = null; }
+        if (loadedObjectURL) { URL.revokeObjectURL(loadedObjectURL); loadedObjectURL = null; }
+        loadedFile = file;
+        loadedObjectURL = URL.createObjectURL(file);
+
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        const audioOnly = file.type.startsWith("audio/") || ["m4a", "aac", "mp3", "wav", "ogg"].includes(ext);
+
+        realVideo.pause(); realAudio.pause();
+        realVideo.removeAttribute("src"); realAudio.removeAttribute("src");
+        if (audioOnly) {
+          realVideo.classList.remove("visible"); demoBackdrop.style.display = "block";
+          audioModeChip.textContent = `🎧 ${file.name}`; audioModeChip.classList.add("visible");
+          realAudio.src = loadedObjectURL; realAudio.muted = false; activeMediaEl = realAudio;
+        } else {
+          demoBackdrop.style.display = "none"; audioModeChip.classList.remove("visible");
+          realVideo.classList.add("visible"); realVideo.src = loadedObjectURL; realVideo.muted = false; activeMediaEl = realVideo;
+        }
+        activeMediaEl.onloadedmetadata = () => {
+          if (Number.isFinite(activeMediaEl.duration) && activeMediaEl.duration > 0) duration = activeMediaEl.duration;
+          renderCaptionState(true);
+        };
+
+        sourceModeTag.textContent = "LOCAL FILE";
+        fileMeta.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+        fileMeta.classList.add("visible");
+        authorHandle.textContent = "local.preview"; reelDesc.textContent = file.name; audioLabel.textContent = `Original audio · ${file.name}`;
+        muteBtn.style.display = "inline-block"; muteBtn.textContent = "Mute";
+        clearVideoBtn.disabled = false; translateBtn.disabled = !serverOnline;
+        activeCues = []; activeSkipReason = "none"; hiddenForReel = false; skipOverride = false; loadingOverride = false;
+        setPlayState(true);
+        if (serverOnline) runStreamTranslation();
+        else showError("Start `python preview\\live_server.py --port 8766` and open http://127.0.0.1:8766.");
+      }
+
+      function clearLocalMedia() {
+        if (streamAbortController) { streamAbortController.abort(); streamAbortController = null; }
+        if (loadedObjectURL) { URL.revokeObjectURL(loadedObjectURL); loadedObjectURL = null; }
+        loadedFile = null; activeMediaEl = null; isTranslating = false;
+        realVideo.pause(); realAudio.pause(); realVideo.removeAttribute("src"); realAudio.removeAttribute("src");
+        realVideo.classList.remove("visible"); audioModeChip.classList.remove("visible"); demoBackdrop.style.display = "block"; pauseFlash.classList.remove("visible");
+        streamBar.classList.remove("visible");
+        sourceModeTag.textContent = "DEMO"; fileMeta.classList.remove("visible");
+        authorHandle.textContent = "tech.explainer"; reelDesc.textContent = "Simulated demo clip — drop a real .mp4 or .mov to test live SSE streaming!";
+        audioLabel.textContent = "Original audio · tech.explainer"; muteBtn.style.display = "none"; clearVideoBtn.disabled = true; translateBtn.disabled = true;
+        showError(""); activeCues = DEMO_CUES.slice(); activeSkipReason = "none"; duration = DEMO_DURATION; currentTime = 0.4; playing = true;
+        playPauseBtn.textContent = "Pause"; playPauseBtn.classList.add("active");
+        resetTelemetry(); renderCueList(); renderCaptionState(true);
+      }
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => { if (fileInput.files && fileInput.files[0]) loadLocalMediaFile(fileInput.files[0]); });
+      ["dragenter", "dragover"].forEach(evt => dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+      ["dragleave", "drop"].forEach(evt => dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+      dropzone.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadLocalMediaFile(f); });
+
+      translateBtn.addEventListener("click", runStreamTranslation);
+      clearVideoBtn.addEventListener("click", clearLocalMedia);
+      realVideo.addEventListener("click", () => setPlayState(!playing));
+
+      // Pill drag + tap
+      let dragging = false, moved = false, startY = 0, startOffset = 0;
+      captionPill.addEventListener("pointerdown", (e) => { dragging = true; moved = false; startY = e.clientY; startOffset = savedOffset; captionPill.classList.add("dragging"); captionAnchor.classList.add("show-offset"); captionPill.setPointerCapture(e.pointerId); });
+      captionPill.addEventListener("pointermove", (e) => { if (!dragging) return; const dy = startY - e.clientY; if (Math.abs(dy) > 4) moved = true; savedOffset = clampOffset(startOffset + dy); applyOffset(); });
+      function endDrag() { if (!dragging) return; dragging = false; captionPill.classList.remove("dragging"); setTimeout(() => captionAnchor.classList.remove("show-offset"), 700); if (!moved) openActionSheet(); else showToast(`Saved offset: +${savedOffset} pt`); }
+      captionPill.addEventListener("pointerup", endDrag);
+      captionPill.addEventListener("pointercancel", endDrag);
+
+      function openActionSheet() {
+        sheetToggleBtn.textContent = autoTranslate ? "تعطيل الترجمة التلقائية" : "تفعيل الترجمة التلقائية";
+        sheetHideBtn.textContent = hiddenForReel ? "إظهار الترجمة لهذا الفيديو" : "إخفاء الترجمة لهذا الفيديو";
+        sheetBackdrop.classList.add("open");
+      }
+      function closeActionSheet() { sheetBackdrop.classList.remove("open"); }
+      sheetBackdrop.addEventListener("click", (e) => { if (e.target === sheetBackdrop) closeActionSheet(); });
+      sheetCancelBtn.addEventListener("click", closeActionSheet);
+      openSheetBtn.addEventListener("click", openActionSheet);
+      sheetHideBtn.addEventListener("click", () => { hiddenForReel = !hiddenForReel; closeActionSheet(); renderCaptionState(true); });
+      sheetToggleBtn.addEventListener("click", () => { autoTranslate = !autoTranslate; masterSwitch.classList.toggle("on", autoTranslate); closeActionSheet(); renderCaptionState(true); });
+      sheetSettingsBtn.addEventListener("click", () => { closeActionSheet(); document.getElementById("settingsColumn").scrollIntoView({ behavior: "smooth", block: "center" }); });
+
+      playPauseBtn.addEventListener("click", () => setPlayState(!playing));
+      muteBtn.addEventListener("click", () => { if (!activeMediaEl) return; activeMediaEl.muted = !activeMediaEl.muted; muteBtn.textContent = activeMediaEl.muted ? "Unmute" : "Mute"; });
+      loadingDemoBtn.addEventListener("click", () => { loadingOverride = !loadingOverride; skipOverride = false; loadingDemoBtn.classList.toggle("active", loadingOverride); skipDemoBtn.classList.remove("active"); renderCaptionState(true); });
+      skipDemoBtn.addEventListener("click", () => { skipOverride = !skipOverride; loadingOverride = false; skipDemoBtn.classList.toggle("active", skipOverride); loadingDemoBtn.classList.remove("active"); renderCaptionState(true); });
+      timeScrubber.addEventListener("input", () => { loadingOverride = false; loadingDemoBtn.classList.remove("active"); seekTo(Number(timeScrubber.value)); renderCaptionState(false); });
+      function resetPosition() { savedOffset = 0; applyOffset(); showToast("Caption position reset"); }
+      resetPosMini.addEventListener("click", resetPosition);
+      resetPositionBtn.addEventListener("click", resetPosition);
+
+      // Settings actions
+      masterSwitch.addEventListener("click", () => { autoTranslate = !autoTranslate; masterSwitch.classList.toggle("on", autoTranslate); renderCaptionState(true); });
+
+      testKeyBtn.addEventListener("click", async () => {
+        testStatusPill.className = "status-pill testing";
+        testStatusPill.textContent = "Testing pool…";
+        if (!serverOnline) { setTimeout(() => { testStatusPill.className = "status-pill idle"; testStatusPill.textContent = "Start live_server.py"; }, 300); return; }
+        try {
+          const resp = await fetch("/api/test-key", { method: "POST", headers: attachKeyHeaders({ "X-Model": getSelectedModel() }) });
+          const data = await resp.json();
+          updatePoolDisplay(data.pool_health, 0, data.model);
+          if (data.healthy_count > 0) {
+            testStatusPill.className = "status-pill ok";
+            testStatusPill.textContent = `✓ ${data.healthy_count}/${data.total_count} Healthy • ${data.latency_ms}ms`;
+            logDiag("KEYTEST", `ok ${data.healthy_count}/${data.total_count} fastest=${data.latency_ms}ms model=${data.model}`);
+          } else {
+            testStatusPill.className = "status-pill err";
+            testStatusPill.textContent = `✗ 0/${data.total_count || 0} Healthy`;
+            testStatusPill.title = data.error || "All keys failed";
+            logDiag("KEYTEST", `fail ${data.error || "all failed"}`);
+          }
+        } catch (err) {
+          testStatusPill.className = "status-pill err";
+          testStatusPill.textContent = "✗ Error";
+        }
+      });
+
+      clearCacheBtn.addEventListener("click", async () => {
+        if (!serverOnline) return;
+        const resp = await fetch("/api/clear-cache", { method: "POST" });
+        if (resp.ok) {
+          cacheCountReadout.textContent = "0 videos";
+          showToast("Disk cache cleared");
+          logDiag("CACHE", "cleared all entries");
+        }
+      });
+
+      sizeSegControl.addEventListener("click", (e) => { const btn = e.target.closest("button[data-size]"); if (btn) applyFontSize(Number(btn.dataset.size)); });
+      diagSwitch.addEventListener("click", () => { const on = diagSwitch.classList.toggle("on"); diagLogRow.style.display = on ? "flex" : "none"; });
+      copyLogBtn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(diagBox.textContent); showToast("Log copied"); } catch (_) {} });
+      clearLogBtn.addEventListener("click", () => { diagLines = []; diagBox.textContent = "(diagnostics buffer empty)"; });
+      document.getElementById("doneSettingsBtn").addEventListener("click", () => showToast("Settings synced"));
+
+      document.getElementById("viewModeGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-mode]"); if (!btn) return;
+        Array.from(e.currentTarget.querySelectorAll("button")).forEach(b => b.classList.remove("active")); btn.classList.add("active");
+        const mode = btn.dataset.mode;
+        labPanel.classList.toggle("hidden-col", mode === "settings");
+        document.getElementById("reelsColumn").classList.toggle("hidden-col", mode === "settings");
+        document.getElementById("settingsColumn").classList.toggle("hidden-col", mode === "reels");
+      });
+      document.getElementById("globalThemeGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-theme]"); if (!btn) return;
+        Array.from(e.currentTarget.querySelectorAll("button")).forEach(b => b.classList.remove("active")); btn.classList.add("active");
+        const isLight = btn.dataset.theme === "light";
+        settingsScreen.classList.toggle("theme-light", isLight); settingsScreen.classList.toggle("theme-dark", !isLight);
+        settingsStatusBar.classList.toggle("dark-ink", isLight); settingsStatusBar.classList.toggle("light-ink", !isLight);
+        settingsHomeIndicator.classList.toggle("dark-bar", isLight); settingsHomeIndicator.classList.toggle("light-bar", !isLight);
+        themeCodeTag.textContent = isLight ? "Light" : "Dark";
+      });
+      toggleSafeGuide.addEventListener("click", () => {
+        const on = toggleSafeGuide.classList.toggle("active");
+        topSafeGuide.classList.toggle("visible", on); bottomSafeGuide.classList.toggle("visible", on);
+      });
+
+      applyOffset();
+      applyFontSize(17.5);
+      renderCueList();
+      renderCaptionState(true);
+      checkServerStatus();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

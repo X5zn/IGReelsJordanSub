@@ -31,7 +31,7 @@ LDFLAGS := \
 	-install_name @executable_path/IGReelsJordanSub.dylib \
 	-framework Foundation \
 	-framework UIKit \
-	-framework AVFoundation \
+	-framework AVFoundation -framework CoreMedia \
 	-framework QuartzCore \
 	-framework CoreGraphics \
 	-lobjc

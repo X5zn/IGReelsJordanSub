@@ -454,17 +454,17 @@ static void IGRSUBHooked_Carousel_PrepareForReuse(id self, SEL _cmd) {
 
 #pragma mark - Menu hooks (IGActionSheetController / IGDSMenu)
 
-typedef id (*IGRSUBInitActionFn)(NS_CONSUMED id, SEL, NSString *, NSString *, NSInteger, dispatch_block_t, NSString *, NSString *) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBInitMenuItemFn)(NS_CONSUMED id, SEL, NSString *, UIImage *, dispatch_block_t) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBInitActionFn)(id __attribute__((ns_consumed)), SEL, NSString *, NSString *, NSInteger, dispatch_block_t, NSString *, NSString *) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBInitMenuItemFn)(id __attribute__((ns_consumed)), SEL, NSString *, UIImage *, dispatch_block_t) NS_RETURNS_RETAINED;
 
-typedef id (*IGRSUBOrigInit1Fn)(NS_CONSUMED id, SEL, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigInit2Fn)(NS_CONSUMED id, SEL, id, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigInit3Fn)(NS_CONSUMED id, SEL, id, id, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigInit4Fn)(NS_CONSUMED id, SEL, id, id, id, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigInit6Fn)(NS_CONSUMED id, SEL, id, id, id, id, id, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigDSInit2Fn)(NS_CONSUMED id, SEL, id, BOOL) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigDSInit3Fn)(NS_CONSUMED id, SEL, id, BOOL, id) NS_RETURNS_RETAINED;
-typedef id (*IGRSUBOrigDSInit4Fn)(NS_CONSUMED id, SEL, id, BOOL, id, BOOL) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigInit1Fn)(id __attribute__((ns_consumed)), SEL, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigInit2Fn)(id __attribute__((ns_consumed)), SEL, id, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigInit3Fn)(id __attribute__((ns_consumed)), SEL, id, id, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigInit4Fn)(id __attribute__((ns_consumed)), SEL, id, id, id, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigInit6Fn)(id __attribute__((ns_consumed)), SEL, id, id, id, id, id, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigDSInit2Fn)(id __attribute__((ns_consumed)), SEL, id, BOOL) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigDSInit3Fn)(id __attribute__((ns_consumed)), SEL, id, BOOL, id) NS_RETURNS_RETAINED;
+typedef id (*IGRSUBOrigDSInit4Fn)(id __attribute__((ns_consumed)), SEL, id, BOOL, id, BOOL) NS_RETURNS_RETAINED;
 
 static NSArray *IGRSUBArrayByAppendingAction(id actions) {
     if (![actions isKindOfClass:[NSArray class]]) return actions;
@@ -528,61 +528,61 @@ static NSArray *IGRSUBArrayByAppendingMenuItem(id items) {
     return [mutable copy];
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActions(NS_CONSUMED id self, SEL _cmd, id actions) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActions(id __attribute__((ns_consumed)) self, SEL _cmd, id actions) {
     NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
     if (!gOrigActionSheetInitActions) return nil;
     return ((IGRSUBOrigInit1Fn)gOrigActionSheetInitActions)(self, _cmd, newActions);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActionsTag(NS_CONSUMED id self, SEL _cmd, id actions, id tag) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActionsTag(id __attribute__((ns_consumed)) self, SEL _cmd, id actions, id tag) {
     NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
     if (!gOrigActionSheetInitActionsTag) return nil;
     return ((IGRSUBOrigInit2Fn)gOrigActionSheetInitActionsTag)(self, _cmd, newActions, tag);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActionsMetaTag(NS_CONSUMED id self, SEL _cmd, id actions, id metadata, id tag) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitActionsMetaTag(id __attribute__((ns_consumed)) self, SEL _cmd, id actions, id metadata, id tag) {
     NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
     if (!gOrigActionSheetInitActionsMetaTag) return nil;
     return ((IGRSUBOrigInit3Fn)gOrigActionSheetInitActionsMetaTag)(self, _cmd, newActions, metadata, tag);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitHeaderActionsMetaTag(NS_CONSUMED id self, SEL _cmd, id header, id actions, id metadata, id tag) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitHeaderActionsMetaTag(id __attribute__((ns_consumed)) self, SEL _cmd, id header, id actions, id metadata, id tag) {
     NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
     if (!gOrigActionSheetInitHeaderActionsMetaTag) return nil;
     return ((IGRSUBOrigInit4Fn)gOrigActionSheetInitHeaderActionsMetaTag)(self, _cmd, header, newActions, metadata, tag);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitFull(NS_CONSUMED id self, SEL _cmd, id header, id primaryText, id secondaryText, id actions, id layoutSpec, id tag) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_ActionSheet_InitFull(id __attribute__((ns_consumed)) self, SEL _cmd, id header, id primaryText, id secondaryText, id actions, id layoutSpec, id tag) {
     NSArray *newActions = IGRSUBArrayByAppendingAction(actions);
     if (!gOrigActionSheetInitFull) return nil;
     return ((IGRSUBOrigInit6Fn)gOrigActionSheetInitFull)(self, _cmd, header, primaryText, secondaryText, newActions, layoutSpec, tag);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItems(NS_CONSUMED id self, SEL _cmd, id items) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItems(id __attribute__((ns_consumed)) self, SEL _cmd, id items) {
     NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
     if (!gOrigDSMenuInitItems) return nil;
     return ((IGRSUBOrigInit1Fn)gOrigDSMenuInitItems)(self, _cmd, newItems);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdr(NS_CONSUMED id self, SEL _cmd, id items, BOOL edr) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdr(id __attribute__((ns_consumed)) self, SEL _cmd, id items, BOOL edr) {
     NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
     if (!gOrigDSMenuInitItemsEdr) return nil;
     return ((IGRSUBOrigDSInit2Fn)gOrigDSMenuInitItemsEdr)(self, _cmd, newItems, edr);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdrHeader(NS_CONSUMED id self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdrHeader(id __attribute__((ns_consumed)) self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
     NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
     if (!gOrigDSMenuInitItemsEdrHeader) return nil;
     return ((IGRSUBOrigDSInit3Fn)gOrigDSMenuInitItemsEdrHeader)(self, _cmd, newItems, edr, headerLabelText);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdrHeaderScroll(NS_CONSUMED id self, SEL _cmd, id items, BOOL edr, id headerLabelText, BOOL enableScrollToDismiss) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsEdrHeaderScroll(id __attribute__((ns_consumed)) self, SEL _cmd, id items, BOOL edr, id headerLabelText, BOOL enableScrollToDismiss) {
     NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
     if (!gOrigDSMenuInitItemsEdrHeaderScroll) return nil;
     return ((IGRSUBOrigDSInit4Fn)gOrigDSMenuInitItemsEdrHeaderScroll)(self, _cmd, newItems, edr, headerLabelText, enableScrollToDismiss);
 }
 
-static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsNoWindow(NS_CONSUMED id self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
+static NS_RETURNS_RETAINED id IGRSUBHooked_DSMenu_InitItemsNoWindow(id __attribute__((ns_consumed)) self, SEL _cmd, id items, BOOL edr, id headerLabelText) {
     NSArray *newItems = IGRSUBArrayByAppendingMenuItem(items);
     if (!gOrigDSMenuInitItemsNoWindow) return nil;
     return ((IGRSUBOrigDSInit3Fn)gOrigDSMenuInitItemsNoWindow)(self, _cmd, newItems, edr, headerLabelText);

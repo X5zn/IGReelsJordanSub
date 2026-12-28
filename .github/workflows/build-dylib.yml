@@ -1,13 +1,15 @@
-name: Build ARM64 Dylib
+name: Build & Release ARM64 Dylib
 
 on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-dylib:
@@ -69,6 +71,11 @@ jobs:
             exit 1
           fi
 
+          echo "=== IGRSUBBridge export ==="
+          BRIDGE_SYM="$(nm -gU "$DYLIB" | grep 'OBJC_CLASS_\$_IGRSUBBridge' || true)"
+          echo "$BRIDGE_SYM"
+          test -n "$BRIDGE_SYM"
+
           echo "=== ad-hoc codesign ==="
           codesign --force --sign - "$DYLIB"
           codesign --verify --verbose=2 "$DYLIB"
@@ -85,6 +92,8 @@ jobs:
             echo "- **Size:** ${KB} KB (${BYTES} bytes)"
             echo "- **SHA-256:** \`${SHA256}\`"
             echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Install Name:** \`${ID_NAME}\`"
+            echo "- **IGRSUBBridge Export:** \`${BRIDGE_SYM}\`"
             echo ""
             echo "#### \`file\`"
             echo '```text'
@@ -95,7 +104,8 @@ jobs:
             echo '```text'
             echo "$OTOOL_OUT"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } > build/RELEASE_NOTES.md
+          cat build/RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
@@ -104,3 +114,22 @@ jobs:
           path: build/IGReelsJordanSub.dylib
           if-no-files-found: error
           retention-days: 30
+
+      - name: Update floating latest tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -fa latest -m "Latest verified arm64 dylib build"
+          git push origin refs/tags/latest --force
+
+      - name: Publish/update latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "IGReelsJordanSub (arm64 dylib — latest)"
+          body_path: build/RELEASE_NOTES.md
+          prerelease: false
+          make_latest: "true"
+          files: build/IGReelsJordanSub.dylib
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
